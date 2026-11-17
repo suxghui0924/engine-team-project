@@ -1,0 +1,260 @@
+using CombatSystem;
+using DevLib.FsmSystem.Runtime;
+using DevLib.ModuleSystem;
+using SkillSystem;
+using UnityEngine;
+using WorkFolder.LSO._Scripts.CameraSystem;
+using WorkFolder.LSO._Scripts.Enemy.Data;
+using WorkFolder.LSO._Scripts.Enemy.Interfaces;
+using WorkFolder.Chaehee._Scripts.RoomSystem;
+using WorkFolder.SUH._Scripts.Agent.Interface;
+
+namespace WorkFolder.LSO._Scripts.Enemy
+{
+    public sealed class Enemy : ModuleOwner, IDamageable, ICameraState, IRoomResettable
+    {
+        private const float StableSpeed = 0.5f;
+
+        [SerializeField] private EnemySO data;
+        [SerializeField] private EnemyRuleSO rule;
+        [SerializeField] private StateListSO stateList;
+
+        private StateMachine _fsm;
+        private float _stunTimer;
+        private Vector3 _homeLocal;
+        private Camera _camera;
+        private ContactFilter2D _playerFilter;
+        private ContactFilter2D _enemyFilter;
+        private bool _inView = true;
+        private bool _dead;
+        private bool _killPending;
+
+        public event System.Action<EnemyStateType> StateChanged;
+        public event System.Action Died;
+        public event System.Action Respawned;
+        public event System.Action GuardBlocked;
+
+        public EnemySO Data => data;
+        public EnemyRuleSO Rule => rule;
+        public Vector2 HomePos => transform.position + _homeLocal - transform.localPosition;
+
+        public IEnemySensor Sensor { get; private set; }
+        public IMover Mover { get; private set; }
+        public IEnemyJumper Jumper { get; private set; }
+        public IEnemyRenderer Renderer { get; private set; }
+        public IEnemySkillModule SkillModule { get; private set; }
+        public IHealth Health { get; private set; }
+        public IPossessionTarget Possession { get; private set; }
+        public Transform CameraTarget { get; private set; }
+        public ISkill SelectedSkill { get; private set; }
+        public EnemyStateType State { get; private set; }
+
+        public bool IsPossessed => Possession.IsPossessed;
+        public bool IsGuarding { get; set; }
+        public bool PossessLocked { get; set; }
+        public bool HazardImmune { get; set; }
+        public bool KeepOnRelease { get; set; }
+        public ContactFilter2D HitFilter => IsPossessed ? _enemyFilter : _playerFilter;
+
+        public float VerticalVelocity => Mover.Velocity.y;
+        public bool IsStable => Mathf.Abs(Mover.Velocity.y) < StableSpeed;
+        public bool IsFacingRight => Renderer.FacingDirection.x > 0f;
+
+        public Vector2 ToTarget => (Vector2)Sensor.Target.position - (Vector2)transform.position;
+        public Vector2 ToHome => HomePos - (Vector2)transform.position;
+
+        protected override void Awake()
+        {
+            base.Awake();
+
+            _homeLocal = transform.localPosition;
+            _camera = Camera.main;
+            _playerFilter.SetLayerMask(rule.playerMask);
+            _playerFilter.useTriggers = true;
+            _enemyFilter.SetLayerMask(rule.enemyMask);
+            _enemyFilter.useTriggers = true;
+            IsGuarding = data.startGuarding;
+            Health.OnDead += Kill;
+            
+            _fsm = new StateMachine(gameObject, stateList.states);
+            ChangeState(EnemyStateType.Idle);
+        }
+
+        private void Update()
+        {
+            if (_stunTimer > 0f)
+            {
+                _stunTimer -= Time.deltaTime;
+                return;
+            }
+
+            if (SkillModule.CurrentSkill is { IsUsing: true } activeSkill)
+                activeSkill.OnUpdateSkill();
+
+            if (_dead || IsPossessed)
+                return;
+
+            bool inView = IsInView();
+            if (_inView && !inView)
+            {
+                Mover.StopImplement();
+                Sensor.ClearTarget();
+            }
+
+            _inView = inView;
+            if (!inView)
+                return;
+
+            Sensor.Tick(Time.deltaTime);
+            _fsm.UpdateMachine();
+        }
+
+        private void OnDestroy() => Health.OnDead -= Kill;
+
+        private void OnValidate() => GetComponentInChildren<IHealth>().SetMaxHealth(data.maxHp);
+
+        protected override void InitializeModules()
+        {
+            base.InitializeModules();
+
+            Sensor = GetModule<IEnemySensor>();
+            Mover = GetModule<IMover>();
+            Jumper = GetModule<IEnemyJumper>();
+            Renderer = GetModule<IEnemyRenderer>();
+            SkillModule = GetModule<IEnemySkillModule>();
+            Health = GetModule<IHealth>();
+            Possession = GetModule<IPossessionTarget>();
+            CameraTarget = GetComponentInChildren<CamTargetDriver>().transform;
+        }
+
+        public void ChangeState(EnemyStateType type)
+        {
+            State = type;
+            if (data.startGuarding)
+                IsGuarding = type is EnemyStateType.Idle or EnemyStateType.Detect or EnemyStateType.Chase or EnemyStateType.Return;
+            _fsm.ChangeState((int)type);
+            StateChanged?.Invoke(type);
+        }
+
+        public void SelectSkill(ISkill skill) => SelectedSkill = skill;
+
+        public bool Allows(SkillUse use) => use == SkillUse.Both ||
+            (IsPossessed ? use == SkillUse.Possessed : use == SkillUse.Normal);
+
+        public int GetStateHash(EnemyStateType type)
+        {
+            foreach (StateSO state in stateList.states)
+                if (state.assetIndex == (int)type)
+                    return state.animHash.HashValue;
+
+            return 0;
+        }
+
+        public void ApplyHitStun()
+        {
+            Mover.StopImplement();
+            _stunTimer = rule.hitStunTime;
+        }
+
+        public void ApplyDamage(DamageData damageData, Vector2 hitPoint, Vector2 hitDirection, Vector2 hitNormal)
+        {
+            if (data.invincible)
+                return;
+
+            if (IsGuarding && IsFrontHit(hitDirection))
+            {
+                GuardBlocked?.Invoke();
+                return;
+            }
+
+            if (IsPossessed)
+            {
+                Kill();
+                return;
+            }
+
+            Health.TakeDamage(damageData.DamageAmount);
+            ApplyHitStun();
+        }
+
+        public void ResetForRoom() => Respawn();
+
+        public void Kill()
+        {
+            if (_dead)
+                return;
+
+            if (IsPossessed)
+            {
+                _killPending = true;
+                Possession.ForceRelease();
+                return;
+            }
+
+            Die();
+        }
+
+        public void HandleReleased()
+        {
+            if (_killPending || (data.dieOnRelease && !KeepOnRelease))
+            {
+                Die();
+                return;
+            }
+
+            ChangeState(EnemyStateType.Empty);
+        }
+
+        public void Respawn()
+        {
+            if (_dead && data.respawnRule == RespawnRule.NoRespawn)
+                return;
+
+            Possession.Clear();
+            _dead = false;
+            _killPending = false;
+            IsGuarding = data.startGuarding;
+            PossessLocked = false;
+            HazardImmune = false;
+            KeepOnRelease = false;
+            _inView = true;
+            transform.localPosition = _homeLocal;
+            _stunTimer = 0f;
+            gameObject.SetActive(true);
+
+            Mover.StopImplement();
+            Sensor.ClearTarget();
+            Health.Revive();
+            if (SkillModule.CurrentSkill is { IsUsing: true } activeSkill)
+                activeSkill.StopSkill();
+
+            Respawned?.Invoke();
+            ChangeState(EnemyStateType.Idle);
+        }
+
+        private bool IsInView()
+        {
+            Vector2 offset = transform.position - _camera.transform.position;
+            float height = _camera.orthographicSize;
+            return Mathf.Abs(offset.x) <= height * _camera.aspect + rule.activeMargin &&
+                   Mathf.Abs(offset.y) <= height + rule.activeMargin;
+        }
+
+        private bool IsFrontHit(Vector2 direction) => Vector2.Dot(direction, Renderer.FacingDirection) < 0f;
+
+        private void Die()
+        {
+            if (_dead)
+                return;
+
+            _dead = true;
+            if (SkillModule.CurrentSkill is { IsUsing: true } activeSkill)
+                activeSkill.StopSkill();
+
+            Mover.StopImplement();
+            ChangeState(EnemyStateType.Idle);
+            Died?.Invoke();
+            gameObject.SetActive(false);
+        }
+    }
+}
