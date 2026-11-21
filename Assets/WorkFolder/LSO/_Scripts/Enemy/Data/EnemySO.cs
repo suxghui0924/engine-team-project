@@ -16,6 +16,8 @@ namespace WorkFolder.LSO._Scripts.Enemy.Data
         [field: SerializeField] public bool canJump { get; private set; } = true;
         [field: SerializeField, Range(0f, 1f)] public float sinkScale { get; private set; } = .45f;
         [field: SerializeField] public float minFlyHeight { get; private set; } = 1.5f;
+        [field: SerializeField] public float flyTime { get; private set; } = 3f;
+        [field: SerializeField] public float walkSpeed { get; private set; } = 3.125f;
         [field: SerializeField] public float edgeCheckX { get; private set; } = .6f;
         [field: SerializeField] public float edgeCheckDown { get; private set; } = 1f;
         [field: SerializeField] public int maxHp { get; private set; }
@@ -26,6 +28,10 @@ namespace WorkFolder.LSO._Scripts.Enemy.Data
         [field: SerializeField] public bool dieOnPossess { get; private set; }
         [field: SerializeField] public float possessTime { get; private set; }
         [field: SerializeField] public float possessedSpeedScale { get; private set; } = 1f;
+        [field: SerializeField] public float possessSpeed { get; private set; } = 10f;
+        [field: SerializeField] public float possessJump { get; private set; } = 22.5f;
+        [field: SerializeField] public bool possessLocked { get; private set; } = false;
+        [field: SerializeField] public bool frontGuard { get; private set; } = false;
         [field: SerializeField] public bool invincible { get; private set; }
         [field: SerializeField] public bool startGuarding { get; private set; }
         [field: SerializeField] public float guardTurnTime { get; private set; } = 0.8f;

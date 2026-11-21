@@ -16,5 +16,15 @@ namespace WorkFolder.LSO._Scripts.Enemy.Data
         [field: SerializeField] public Vector2 exitBounce { get; private set; } = new(0f, 8f);
         [field: SerializeField] public LayerMask playerMask { get; private set; } = 1 << 8;
         [field: SerializeField] public LayerMask enemyMask { get; private set; } = 1 << 9;
+        [field: SerializeField] public float launchSpeed { get; private set; } = 31.25f;
+        [field: SerializeField] public float launchTime { get; private set; } = 0.6f;
+        [field: SerializeField] public float hitSpeedScale { get; private set; } = 0.9f;
+        [field: SerializeField] public float hitFlyTime { get; private set; } = 0.48f;
+        [field: SerializeField] public float bounceTime { get; private set; } = 0.25f;
+        [field: SerializeField] public int maxBounce { get; private set; } = 5;
+        [field: SerializeField] public float hitPadding { get; private set; } = 0.125f;
+        [field: SerializeField] public float contactOverlap { get; private set; } = 0.125f;
+        [field: SerializeField] public float blastRadius { get; private set; } = 4.6875f;
+        [field: SerializeField] public float blastSpeed { get; private set; } = 28.125f;
     }
 }

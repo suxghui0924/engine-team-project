@@ -15,7 +15,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
 
         public Vector2 Velocity => _body.linearVelocity;
         public float EffectScale { get; set; } = 1f;
-        private float MoveScale => EffectScale * (_enemy.IsPossessed ? _enemy.Data.possessedSpeedScale : 1f);
+        private float MoveScale => EffectScale;
         
         public override void Initialize(ModuleOwner owner)
         {
@@ -32,15 +32,17 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
 
         public void MoveRigidbody(float direction)
         {
+            float speed = _enemy.IsPossessed ? _enemy.Data.possessSpeed : _speed;
             Vector2 velocity = _body.linearVelocity;
-            velocity.x = Mathf.Clamp(direction, -1f, 1f) * _speed * MoveScale;
+            velocity.x = Mathf.Clamp(direction, -1f, 1f) * speed * MoveScale;
             _body.linearVelocity = velocity;
         }
 
         public void Jump()
         {
+            float jumpPower = _enemy.IsPossessed ? _enemy.Data.possessJump : _jumpPower;
             Vector2 velocity = _body.linearVelocity;
-            velocity.y = _jumpPower * MoveScale;
+            velocity.y = jumpPower * MoveScale;
             _body.linearVelocity = velocity;
         }
 

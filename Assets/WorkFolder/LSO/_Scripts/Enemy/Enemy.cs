@@ -6,6 +6,7 @@ using UnityEngine;
 using WorkFolder.LSO._Scripts.CameraSystem;
 using WorkFolder.LSO._Scripts.Enemy.Data;
 using WorkFolder.LSO._Scripts.Enemy.Interfaces;
+using WorkFolder.LSO._Scripts.Enemy.Modules;
 using WorkFolder.Chaehee._Scripts.RoomSystem;
 using WorkFolder.SUH._Scripts.Agent.Interface;
 
@@ -33,6 +34,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
         public event System.Action Died;
         public event System.Action Respawned;
         public event System.Action GuardBlocked;
+        public event System.Action KnockedOut;
 
         public EnemySO Data => data;
         public EnemyRuleSO Rule => rule;
@@ -45,6 +47,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
         public IEnemySkillModule SkillModule { get; private set; }
         public IHealth Health { get; private set; }
         public IPossessionTarget Possession { get; private set; }
+        public EnemyLauncher Launcher { get; private set; }
         public Transform CameraTarget { get; private set; }
         public ISkill SelectedSkill { get; private set; }
         public EnemyStateType State { get; private set; }
@@ -74,6 +77,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
             _enemyFilter.SetLayerMask(rule.enemyMask);
             _enemyFilter.useTriggers = true;
             IsGuarding = data.startGuarding;
+            PossessLocked = data.possessLocked;
             Health.OnDead += Kill;
             
             _fsm = new StateMachine(gameObject, stateList.states);
@@ -124,6 +128,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
             SkillModule = GetModule<IEnemySkillModule>();
             Health = GetModule<IHealth>();
             Possession = GetModule<IPossessionTarget>();
+            Launcher = GetModule<EnemyLauncher>();
             CameraTarget = GetComponentInChildren<CamTargetDriver>().transform;
         }
 
@@ -161,21 +166,43 @@ namespace WorkFolder.LSO._Scripts.Enemy
             if (data.invincible)
                 return;
 
-            if (IsGuarding && IsFrontHit(hitDirection))
-            {
-                GuardBlocked?.Invoke();
-                return;
-            }
-
             if (IsPossessed)
             {
                 Kill();
                 return;
             }
 
-            Health.TakeDamage(damageData.DamageAmount);
-            ApplyHitStun();
+            if (State == EnemyStateType.Launched)
+                return;
+
+            if (Blocks(hitDirection))
+            {
+                GuardBlocked?.Invoke();
+                return;
+            }
+
+            Launcher.Launch(hitDirection.normalized * rule.launchSpeed * rule.hitSpeedScale, rule.hitFlyTime);
         }
+
+        public bool Blocks(Vector2 velocity) => data.frontGuard && velocity.x * Renderer.FacingDirection.x < 0f &&
+            Mathf.Abs(velocity.y) < 1.5f * Mathf.Abs(velocity.x);
+
+        public bool TryBlast(Vector2 center)
+        {
+            if (_dead || IsPossessed || State == EnemyStateType.Launched)
+                return false;
+
+            Bounds bounds = GetComponent<Collider2D>().bounds;
+            float radius = Mathf.Max(bounds.size.x, bounds.size.y) * 0.5f + rule.blastRadius;
+            Vector2 direction = (Vector2)bounds.center - center;
+            if (direction.magnitude > radius)
+                return false;
+
+            Launcher.Launch(direction.normalized * rule.blastSpeed, rule.hitFlyTime);
+            return true;
+        }
+
+        public void HandleKnockedOut() => KnockedOut?.Invoke();
 
         public void ResetForRoom() => Respawn();
 
@@ -214,7 +241,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
             _dead = false;
             _killPending = false;
             IsGuarding = data.startGuarding;
-            PossessLocked = false;
+            PossessLocked = data.possessLocked;
             HazardImmune = false;
             KeepOnRelease = false;
             _inView = true;

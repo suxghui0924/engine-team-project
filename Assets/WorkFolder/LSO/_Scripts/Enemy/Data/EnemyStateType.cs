@@ -10,7 +10,8 @@ namespace WorkFolder.LSO._Scripts.Enemy.Data
         Recover,
         Return,
         Possessed,
-        Empty
+        Empty,
+        Launched
     }
     
     
