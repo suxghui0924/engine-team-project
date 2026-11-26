@@ -12,6 +12,8 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
         private EnemyBase _enemy;
         private float _speed;
         private float _jumpPower;
+        private float _momentumX;
+        private float _momentumEnd;
 
         public Vector2 Velocity => _body.linearVelocity;
         public float EffectScale { get; set; } = 1f;
@@ -32,17 +34,30 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
 
         public void MoveRigidbody(float direction)
         {
-            float speed = _enemy.IsPossessed ? _enemy.Data.possessSpeed : _speed;
             Vector2 velocity = _body.linearVelocity;
-            velocity.x = Mathf.Clamp(direction, -1f, 1f) * speed * MoveScale;
+            bool momentum = _enemy.IsPossessed && Time.time < _momentumEnd;
+            if (direction * _momentumX < 0f)
+            {
+                _momentumEnd = 0f;
+                momentum = false;
+            }
+
+            float speed = _enemy.State == Data.EnemyStateType.Idle ? _enemy.Data.walkSpeed : _speed;
+            velocity.x = momentum ? _momentumX : Mathf.Clamp(direction, -1f, 1f) * speed * MoveScale;
             _body.linearVelocity = velocity;
+        }
+
+        public void InheritVelocity(Vector2 velocity)
+        {
+            _body.linearVelocity = velocity;
+            _momentumX = velocity.x;
+            _momentumEnd = Time.time + _enemy.Data.momentumTime;
         }
 
         public void Jump()
         {
-            float jumpPower = _enemy.IsPossessed ? _enemy.Data.possessJump : _jumpPower;
             Vector2 velocity = _body.linearVelocity;
-            velocity.y = jumpPower * MoveScale;
+            velocity.y = _jumpPower * MoveScale;
             _body.linearVelocity = velocity;
         }
 

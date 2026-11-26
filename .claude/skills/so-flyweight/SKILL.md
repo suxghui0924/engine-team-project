@@ -27,6 +27,7 @@ description: 이 Unity 프로젝트에서 수치를 ScriptableObject 로 뺄지 
 - `LeverVisual` 의 스프라이트 2개 + 트윈 4개 → **뺐다**. 구역별 아트가 다르면 에셋을 여러 개 만든다.
 - `SafeGroundTracker` 수치 3개 → **안 뺐다**. 플레이어에 단 하나라 공유 상대가 없었다.
 - `Lever.startOn` → **안 뺐다**. 레버마다 달라야 하는 값이다.
+- `EnemySO` 의 `possessSpeed`·`possessJump`·`possessedSpeedScale` → **지웠다**. 빙의 전후 값은 무조건 같아서 `moveSpeed`·`jumpPower` 하나로 쓴다. 상태별로 따로 필드를 만들지 말 것. 단 `walkSpeed` 처럼 빙의 후 시간이 지나 바뀌는 값은 다른 값이라 남긴다.
 
 ## 작성 형식
 
@@ -98,5 +99,5 @@ LSO 밖 경로는 승인 없이 건드리지 않는다 — `Assets/DevLib/` 의 
 
 ## 함께 보기
 
-- 새 파일 생성·구조 변경은 Codex 담당이다 (`AGENTS.md` 0번). 설계를 확정한 뒤 넘긴다
+- 기존 필드 정리·참조 교체·에셋 값 옮기기처럼 간단한 작업은 Claude 가 직접 한다. 새 SO 클래스 생성처럼 새 파일이 생기는 작업은 Codex 담당이다 (`AGENTS.md` 0번). 설계를 확정한 뒤 넘긴다
 - 넘기기 전에 **대상 파일을 다시 읽을 것.** 다른 팀원이 바꿔놓은 걸 모르고 옛 내용으로 명세를 쓰면 작업이 한 번 되돌아온다

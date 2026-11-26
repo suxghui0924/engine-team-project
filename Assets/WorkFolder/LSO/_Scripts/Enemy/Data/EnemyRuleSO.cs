@@ -26,5 +26,8 @@ namespace WorkFolder.LSO._Scripts.Enemy.Data
         [field: SerializeField] public float contactOverlap { get; private set; } = 0.125f;
         [field: SerializeField] public float blastRadius { get; private set; } = 4.6875f;
         [field: SerializeField] public float blastSpeed { get; private set; } = 28.125f;
+        [field: SerializeField] public float recoilRadius { get; private set; } = 4.6875f;
+        [field: SerializeField] public float recoilSpeed { get; private set; } = 12.5f;
+        [field: SerializeField] public float recoilLift { get; private set; } = 6.25f;
     }
 }

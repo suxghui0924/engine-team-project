@@ -11,7 +11,6 @@ namespace DevLib.InputSO
         public event System.Action OnKeyPressDash;
         public event System.Action OnKeyPressSkill;
         public event System.Action OnKeyPressPossessionEnter;
-        public event System.Action OnKeyPressPossessionExit;
         public event System.Action OnKeyPressMiniMap;
         public event System.Action OnKeyPressPause;
 
@@ -21,6 +20,7 @@ namespace DevLib.InputSO
 
         public Vector2 MovementInput { get; private set; }
         public Vector2 AimInput { get; private set; }
+        public Vector2 PointInput { get; private set; }
         public float CameraLookInput { get; private set; }
 
 
@@ -74,10 +74,14 @@ namespace DevLib.InputSO
                 OnKeyPressPossessionEnter?.Invoke();
         }
 
-        public void OnPossessionExit(InputAction.CallbackContext context)
+        public void OnAimPoint(InputAction.CallbackContext context)
         {
-            if(context.performed)
-                OnKeyPressPossessionExit?.Invoke();
+            PointInput = context.ReadValue<Vector2>();
+        }
+
+        public void OnAimStick(InputAction.CallbackContext context)
+        {
+            AimInput = context.ReadValue<Vector2>();
         }
 
         public void OnMiniMap(InputAction.CallbackContext context)

@@ -5,6 +5,14 @@ namespace WorkFolder.LSO._Scripts.Enemy.Data
     [CreateAssetMenu(fileName = "New Enemy SO", menuName = "SO/Enemy/Enemy Data", order = 0)]
     public sealed class EnemySO : ScriptableObject
     {
+        [field: SerializeField] public bool startEmpty { get; private set; }
+        [field: SerializeField] public LeaveEffect leaveEffect { get; private set; } = LeaveEffect.Throw;
+        [field: SerializeField] public float aimRange { get; private set; } = 9.375f;
+        [field: SerializeField] public bool keepMomentum { get; private set; }
+        [field: SerializeField] public float momentumTime { get; private set; } = .4f;
+        [field: SerializeField] public bool explodeOnHit { get; private set; }
+        [field: SerializeField] public bool boxDetection { get; private set; }
+        [field: SerializeField] public EnemyStateType idleState { get; private set; } = EnemyStateType.Idle;
         [field: SerializeField] public float sightRange { get; private set; } = 5f;
         [field: SerializeField] public float sightAngle { get; private set; } = 50f;
         [field: SerializeField] public float sightHeight { get; private set; } = 2.5f;
@@ -27,9 +35,6 @@ namespace WorkFolder.LSO._Scripts.Enemy.Data
         [field: SerializeField] public bool dieOnRelease { get; private set; } = true;
         [field: SerializeField] public bool dieOnPossess { get; private set; }
         [field: SerializeField] public float possessTime { get; private set; }
-        [field: SerializeField] public float possessedSpeedScale { get; private set; } = 1f;
-        [field: SerializeField] public float possessSpeed { get; private set; } = 10f;
-        [field: SerializeField] public float possessJump { get; private set; } = 22.5f;
         [field: SerializeField] public bool possessLocked { get; private set; } = false;
         [field: SerializeField] public bool frontGuard { get; private set; } = false;
         [field: SerializeField] public bool invincible { get; private set; }

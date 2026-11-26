@@ -33,7 +33,11 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
         {
             //이 오브젝트의 트랜스폼을 사용
             Vector2 origin = transform.position;
-            Physics2D.OverlapCircle(origin, _enemy.Data.sightRange, _filter, _hits);
+            if (_enemy.Data.boxDetection)
+                Physics2D.OverlapBox(origin, new Vector2(_enemy.Data.sightRange * 2f,
+                    (_enemy.Data.sightHeight + _body.bounds.size.y) * 2f), 0f, _filter, _hits);
+            else
+                Physics2D.OverlapCircle(origin, _enemy.Data.sightRange, _filter, _hits);
             
             //간단하게 엄청 큰 수
             float closest = float.PositiveInfinity;
@@ -46,6 +50,20 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
             foreach (Collider2D hit in _hits)
             {
                 Vector2 offset = (Vector2)hit.transform.position - origin;
+                if (_enemy.Data.boxDetection)
+                {
+                    Bounds target = hit.attachedRigidbody.GetComponent<Collider2D>().bounds;
+                    offset = target.center - _body.bounds.center;
+                    if (Mathf.Abs(offset.x) >= _enemy.Data.sightRange ||
+                        Mathf.Abs(target.min.y - _body.bounds.min.y) >= _enemy.Data.sightHeight ||
+                        offset.sqrMagnitude > closest)
+                        continue;
+
+                    closest = offset.sqrMagnitude;
+                    Target = hit.attachedRigidbody.transform;
+                    detected = true;
+                    continue;
+                }
                 
                 if (Mathf.Abs(offset.y) > _enemy.Data.sightHeight ||
                     Vector2.Angle(facing, offset) > halfAngle ||

@@ -16,7 +16,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
 
         private void FixedUpdate()
         {
-            if (_enemy.IsPossessed || _enemy.State == EnemyStateType.Launched || _enemy.Data.contactDamage <= 0f)
+            if (_enemy.IsPossessed || _enemy.IsEmpty || _enemy.State == EnemyStateType.Launched || _enemy.Data.contactDamage <= 0f)
                 return;
 
             Bounds bounds = body.bounds;

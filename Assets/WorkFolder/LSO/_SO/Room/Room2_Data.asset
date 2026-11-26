@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3bc4d42ba2527d54fa86f6cebe7a06e5, type: 3}
+  m_Name: Room2_Data
+  m_EditorClassIdentifier: Assembly-CSharp::RoomDataSO
+  id: 102
+  desc: 
+  roomName: Second Room
+  poolItem: {fileID: 11400000, guid: 01e2a928eb894abd390f9722a44a8d80, type: 2}
+  roomSpawnPos: {x: 80, y: 0}

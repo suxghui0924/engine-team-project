@@ -7,6 +7,7 @@ using SkillSystem;
 using WorkFolder.LSO._Scripts.CameraSystem;
 using WorkFolder.LSO._Scripts.Enemy.Data;
 using WorkFolder.LSO._Scripts.Enemy.Interfaces;
+using WorkFolder.LSO._Scripts.Possession;
 using WorkFolder.LSO._Scripts.Trap;
 using EnemyBody = WorkFolder.LSO._Scripts.Enemy.Enemy;
 using PlayerBody = WorkFolder.SUH._Scripts.Player.Player;
@@ -18,14 +19,20 @@ namespace WorkFolder.SUH._Scripts.Possession
     {
         [SerializeField] private PlayerBody player;
         [SerializeField] private FollowObject cameraFollow;
+        [SerializeField] private PossessionAim aim;
         [SerializeField] private LayerMask enemyMask = 1 << 9;
         [SerializeField] private LayerMask exitBlockingMask = ~0;
-        [SerializeField, Min(.1f)] private float searchRadius = 2f;
         [SerializeField, Min(.01f)] private float exitClearance = .1f;
         [SerializeField, Min(0f)] private float launchControlDelay = .25f;
+        [SerializeField, Min(.01f)] private float dashTime = .12f;
 
         public IControllableBody CurrentBody { get; private set; }
+        public IPossessable Host => _possessable;
+        public LayerMask EnemyMask => enemyMask;
         public bool IsPossessing => _possessable != null;
+        public bool IsDashing => _dashTarget != null;
+        public bool IsReady => _connected && !_dead && !IsDashing;
+        public Vector2 BodyPosition => IsPossessing ? _possessedObject.transform.position : player.transform.position;
         public event Action<IControllableBody> ControlChanged;
         public event System.Action PlayerDied;
 
@@ -33,11 +40,14 @@ namespace WorkFolder.SUH._Scripts.Possession
         private IPossessable _possessable;
         private IControllableBody _possessedBody;
         private GameObject _possessedObject;
-        private readonly List<Collider2D> _hits = new();
+        private IPossessable _dashTarget;
+        private Rigidbody2D _body;
         private readonly List<Collider2D> _exitHits = new();
         private Vector3 _entryPosition;
         private Vector3 _bodyCenterOffset;
         private Vector2 _bodySize;
+        private Vector3 _dashStart;
+        private float _dashTimer;
         private bool _connected;
         private bool _dead;
 
@@ -66,6 +76,7 @@ namespace WorkFolder.SUH._Scripts.Possession
             }
 
             _input = player.Input;
+            _body = player.GetComponent<Rigidbody2D>();
             player.GetModule<TrapResolver>().Bind(this);
             player.HasExternalController = true;
             _connected = true;
@@ -74,8 +85,7 @@ namespace WorkFolder.SUH._Scripts.Possession
             _input.OnKeyReleaseJump += ReleaseJump;
             _input.OnKeyPressDash += Dash;
             _input.OnKeyPressSkill += Attack;
-            _input.OnKeyPressPossessionEnter += TogglePossession;
-            _input.OnKeyPressPossessionExit += Release;
+            _input.OnKeyPressPossessionEnter += PressPossession;
             player.Health.OnDead += HandleDeath;
             SetBody(player);
         }
@@ -87,10 +97,10 @@ namespace WorkFolder.SUH._Scripts.Possession
             _input.OnKeyReleaseJump -= ReleaseJump;
             _input.OnKeyPressDash -= Dash;
             _input.OnKeyPressSkill -= Attack;
-            _input.OnKeyPressPossessionEnter -= TogglePossession;
-            _input.OnKeyPressPossessionExit -= Release;
+            _input.OnKeyPressPossessionEnter -= PressPossession;
             if (player != null)
             {
+                StopDash();
                 player.Health.OnDead -= HandleDeath;
                 if (IsPossessing) ReturnToPlayer(_entryPosition);
                 CurrentBody?.OnControlLost();
@@ -103,6 +113,11 @@ namespace WorkFolder.SUH._Scripts.Possession
         private void FixedUpdate()
         {
             if (!_connected || _dead) return;
+            if (IsDashing)
+            {
+                UpdateDash();
+                return;
+            }
             if (IsPossessing && (_possessedObject == null ||
                 !_possessedObject.activeInHierarchy || !_possessable.IsPossessed))
             {
@@ -111,62 +126,78 @@ namespace WorkFolder.SUH._Scripts.Possession
             CurrentBody?.SetMove(_input.MovementInput);
         }
 
-        private void Jump() { if (!_dead) CurrentBody?.PressJump(); }
-        private void ReleaseJump() { if (!_dead) CurrentBody?.ReleaseJump(); }
+        private void Jump() { if (!_dead && !IsDashing) CurrentBody?.PressJump(); }
+        private void ReleaseJump() { if (!_dead && !IsDashing) CurrentBody?.ReleaseJump(); }
         private void Dash()
         {
-            if (_dead) return;
+            if (_dead || IsDashing) return;
             CurrentBody?.SetMove(_input.MovementInput);
             CurrentBody?.PressDash();
         }
-        private void Attack() { if (!_dead) CurrentBody?.PressAttack(); }
+        private void Attack() { if (!_dead && !IsDashing) CurrentBody?.PressAttack(); }
 
-        private void TogglePossession()
+        private void PressPossession()
         {
-            if (IsPossessing)
-                Release();
-            else
-                Possess();
+            if (!IsReady) return;
+            IPossessable target = aim.Target;
+            if (target == null)
+            {
+                if (IsPossessing && _possessable is not IPossessionTarget) TryRelease();
+                return;
+            }
+
+            if (target is not IPossessionTarget)
+            {
+                if (!IsPossessing) TryPossess(target);
+                return;
+            }
+
+            if (IsPossessing) LeaveHost(target);
+            StartDash(target);
         }
 
-        private void Possess()
+        private void LeaveHost(IPossessable target)
         {
-            if (_dead || IsPossessing) return;
-            var filter = new ContactFilter2D();
-            filter.useTriggers = true;
-            Physics2D.OverlapCircle(player.transform.position, searchRadius, filter, _hits);
-            IPossessable closest = null;
-            float distance = float.PositiveInfinity;
-            bool foundTarget = false;
-            string blockedReason = null;
-            foreach (var hit in _hits)
+            Vector3 position = _possessable.ExitCenter;
+            position.z = _entryPosition.z;
+            Vector2 away = (Vector2)_possessedObject.transform.position - (Vector2)target.GameObject.transform.position;
+            ReturnToPlayer(position, away, target);
+        }
+
+        private void StartDash(IPossessable target)
+        {
+            _dashTarget = target;
+            _dashTimer = dashTime;
+            _dashStart = player.transform.position;
+            _body.linearVelocity = Vector2.zero;
+            _body.simulated = false;
+        }
+
+        private void UpdateDash()
+        {
+            IPossessable target = _dashTarget;
+            if (!target.GameObject.activeInHierarchy || !target.CanPossess)
             {
-                var target = hit.GetComponentInParent<IPossessable>();
-                if (target == null || !target.GameObject.activeInHierarchy ||
-                    (enemyMask.value & (1 << target.GameObject.layer)) == 0) continue;
-                foundTarget = true;
-                string reason = target.GetBlockReason();
-                if (reason != null)
-                {
-                    blockedReason = $"{target.GameObject.name}: {reason}";
-                    continue;
-                }
-                float candidate = (target.GameObject.transform.position - player.transform.position).sqrMagnitude;
-                if (candidate >= distance) continue;
-                distance = candidate;
-                closest = target;
+                StopDash();
+                return;
             }
-            if (closest != null)
-            {
-                if (!TryPossess(closest))
-                    Debug.LogWarning("[Possession] Target found, but ownership transfer failed. Check target setup and the player's solid collider.", closest.GameObject);
-            }
-            else
-            {
-                Debug.LogWarning(foundTarget
-                    ? $"[Possession] {blockedReason}"
-                    : "[Possession] No target found in range. Check Search Radius and Enemy Mask (the target root's layer).", this);
-            }
+
+            _dashTimer -= Time.fixedDeltaTime;
+            Vector3 end = target.ExitCenter;
+            end.z = _dashStart.z;
+            player.transform.position = Vector3.Lerp(_dashStart, end, 1f - _dashTimer / dashTime);
+            if (_dashTimer > 0f) return;
+
+            StopDash();
+            TryPossess(target);
+        }
+
+        private void StopDash()
+        {
+            if (!IsDashing) return;
+            _dashTarget = null;
+            _body.simulated = true;
+            Physics2D.SyncTransforms();
         }
 
         public bool TryPossess(IPossessable target)
@@ -217,8 +248,6 @@ namespace WorkFolder.SUH._Scripts.Possession
             SetBody(player);
         }
 
-        private void Release() => TryRelease();
-
         public bool TryRelease()
         {
             if (!IsPossessing || _dead) return false;
@@ -251,13 +280,13 @@ namespace WorkFolder.SUH._Scripts.Possession
             return false;
         }
 
-        private void ReturnToPlayer(Vector3 position)
+        private void ReturnToPlayer(Vector3 position, Vector2 throwDirection = default, IPossessable next = null)
         {
             var target = _possessable;
             var previous = _possessedBody;
-            Vector2 exitVelocity = _possessedObject != null ? target.ExitVelocity : Vector2.zero;
+            Vector2 exitVelocity = _possessedObject != null && throwDirection == Vector2.zero ? target.ExitVelocity : Vector2.zero;
             previous?.OnControlLost();
-            if (_possessedObject != null && target.IsPossessed) target.OnReleased();
+            if (_possessedObject != null && target.IsPossessed) ReleaseHost(target, throwDirection, next);
             _possessable = null;
             _possessedBody = null;
             _possessedObject = null;
@@ -266,17 +295,25 @@ namespace WorkFolder.SUH._Scripts.Possession
             player.transform.position = position;
             player.gameObject.SetActive(true);
 
-            var body = player.GetComponent<Rigidbody2D>();
-            body.linearVelocity = _dead ? Vector2.zero : exitVelocity;
-            body.angularVelocity = 0f;
+            _body.linearVelocity = _dead ? Vector2.zero : exitVelocity;
+            _body.angularVelocity = 0f;
             if (!_dead && exitVelocity != Vector2.zero)
                 player.ApplyHitStun(launchControlDelay);
             if (_dead) player.enabled = false;
             SetBody(player);
         }
 
+        private static void ReleaseHost(IPossessable target, Vector2 throwDirection, IPossessable next)
+        {
+            if (throwDirection != Vector2.zero && target is IPossessionTarget enemy)
+                enemy.Leave(throwDirection, next);
+            else
+                target.OnReleased();
+        }
+
         private void HandleDeath()
         {
+            StopDash();
             _dead = true;
             if (IsPossessing) ReturnToPlayer(_entryPosition);
             CurrentBody?.OnControlLost();

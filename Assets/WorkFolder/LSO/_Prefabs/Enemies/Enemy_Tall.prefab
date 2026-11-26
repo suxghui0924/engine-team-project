@@ -112,7 +112,7 @@ CapsuleCollider2D:
   m_CompositeOrder: 0
   m_Offset: {x: -0.09, y: 0.3}
   m_Size: {x: 0.93, y: 1.6}
-  m_Direction: 1
+  m_Direction: 0
 --- !u!1 &2101968011974741366
 GameObject:
   m_ObjectHideFlags: 0
@@ -327,7 +327,7 @@ CapsuleCollider2D:
   m_CompositeOrder: 0
   m_Offset: {x: -0.17, y: 1.35}
   m_Size: {x: 1.07, y: 1.13}
-  m_Direction: 1
+  m_Direction: 0
 --- !u!1 &3664777014197846567
 GameObject:
   m_ObjectHideFlags: 0
@@ -650,7 +650,7 @@ CapsuleCollider2D:
   m_CompositeOrder: 0
   m_Offset: {x: -0.11, y: 0.35}
   m_Size: {x: 1.11, y: 1.72}
-  m_Direction: 1
+  m_Direction: 0
 --- !u!114 &6276557563443283878
 MonoBehaviour:
   m_ObjectHideFlags: 0

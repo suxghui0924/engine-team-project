@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using CombatSystem;
 using DevLib.ModuleSystem;
 using UnityEngine;
+using WorkFolder.LSO._Scripts.Enemy.Data;
+using EnemyBase = WorkFolder.LSO._Scripts.Enemy.Enemy;
 
 namespace WorkFolder.LSO._Scripts.Enemy.Skills
 {
@@ -19,6 +21,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.Skills
         private float _range;
         private float _travelled;
         private ContactFilter2D _filter;
+        private ContactFilter2D _bodyFilter;
         private DamageData _damageData;
 
         private void FixedUpdate()
@@ -34,11 +37,22 @@ namespace WorkFolder.LSO._Scripts.Enemy.Skills
                 return;
             }
 
+            Physics2D.OverlapBox(_position, size, 0f, _bodyFilter, _hits);
+            foreach (Collider2D hit in _hits)
+            {
+                if (hit.GetComponentInParent<EnemyBase>() is not EnemyBase body ||
+                    body.State != EnemyStateType.Launched)
+                    continue;
+
+                gameObject.SetActive(false);
+                return;
+            }
+
             Physics2D.OverlapBox(_position, size, 0f, _filter, _hits);
             foreach (Collider2D hit in _hits)
             {
-                IDamageable damageable = hit.GetComponentInParent<IDamageable>();
-                if (damageable == null || ReferenceEquals(damageable, _damageData.Dealer))
+                if (hit.GetComponentInParent<IDamageable>() is not IDamageable damageable ||
+                    ReferenceEquals(damageable, _damageData.Dealer))
                     continue;
 
                 if (!_hitTargets.Add(damageable))
@@ -64,6 +78,8 @@ namespace WorkFolder.LSO._Scripts.Enemy.Skills
             _speed = speed;
             _range = range;
             _filter = filter;
+            _bodyFilter.useTriggers = true;
+            _bodyFilter.useLayerMask = false;
             _damageData = new()
             {
                 Dealer = dealer,
