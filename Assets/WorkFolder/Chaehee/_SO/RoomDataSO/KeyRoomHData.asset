@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3bc4d42ba2527d54fa86f6cebe7a06e5, type: 3}
+  m_Name: KeyRoomHData
+  m_EditorClassIdentifier: Assembly-CSharp::RoomData
+  id: 7
+  desc: 
+  roomName: Key Room H
+  roomSpawnPos: {x: -7.5, y: -2.5}
+  poolItem: {fileID: 11400000, guid: d60d899e2c5845c89f48372e05a8a103, type: 2}
