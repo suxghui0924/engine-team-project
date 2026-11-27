@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc6384b8cb604e3381a74572bf7b9c2a, type: 3}
+  m_Name: StateList_Leap
+  m_EditorClassIdentifier: FsmSystem_assembly::DevLib.FsmSystem.Runtime.StateListSO
+  generatePath: 
+  enumName: Base
+  states:
+  - {fileID: 11400000, guid: d29f63217440299510bd031a37ff155a, type: 2}
+  - {fileID: 11400000, guid: e9bea1486bc7458982c096dc76b27d5f, type: 2}
+  - {fileID: 11400000, guid: e5bfea6d27144459accb3eab238af4be, type: 2}
+  - {fileID: 11400000, guid: b64f728d18d746598e3d2d5ea5db91aa, type: 2}
+  - {fileID: 11400000, guid: 94d175c33e664f0c86f7898c65a626e4, type: 2}
+  - {fileID: 11400000, guid: c6a6aa0c77a53898ab7a3df28f2cb669, type: 2}
+  - {fileID: 11400000, guid: 222fd5239d6846329e1d6a2279d29156, type: 2}

@@ -15,7 +15,8 @@ namespace WorkFolder.LSO._Scripts.Enemy.States
 
         public override void Enter()
         {
-            _enemy.Mover.StopImplement();
+            if (!_enemy.Data.keepMomentum)
+                _enemy.Mover.StopImplement();
             if (_enemy.SkillModule.CurrentSkill is { IsUsing: true } activeSkill)
                 activeSkill.StopSkill();
         }

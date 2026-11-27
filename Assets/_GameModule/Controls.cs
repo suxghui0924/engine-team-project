@@ -138,13 +138,22 @@ public partial class @Controls: IInputActionCollection2, IDisposable
                     ""initialStateCheck"": false
                 },
                 {
-                    ""name"": ""PossessionExit"",
-                    ""type"": ""Button"",
-                    ""id"": ""57418630-a6ef-40e2-8ada-76f97db25f3a"",
-                    ""expectedControlType"": """",
+                    ""name"": ""AimPoint"",
+                    ""type"": ""Value"",
+                    ""id"": ""4f7c1a2e-8b3d-4c6a-9e15-2d7b8f0a6c31"",
+                    ""expectedControlType"": ""Vector2"",
                     ""processors"": """",
                     ""interactions"": """",
-                    ""initialStateCheck"": false
+                    ""initialStateCheck"": true
+                },
+                {
+                    ""name"": ""AimStick"",
+                    ""type"": ""Value"",
+                    ""id"": ""b83e5f17-6a2c-4d9b-8f41-0c5e7a3d2b18"",
+                    ""expectedControlType"": ""Vector2"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": true
                 },
                 {
                     ""name"": ""MiniMap"",
@@ -361,6 +370,28 @@ public partial class @Controls: IInputActionCollection2, IDisposable
                     ""action"": ""CameraLook"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""9a2e6d41-3c7b-4f58-b0e2-7d1c5a8f3e96"",
+                    ""path"": ""<Mouse>/position"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Keyboard&Mouse"",
+                    ""action"": ""AimPoint"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""e1d47b6a-5f2c-4a83-9c0e-6b8f3d2a7c54"",
+                    ""path"": ""<Gamepad>/rightStick"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Gamepad"",
+                    ""action"": ""AimStick"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         },
@@ -951,7 +982,8 @@ public partial class @Controls: IInputActionCollection2, IDisposable
         m_Player_Jump = m_Player.FindAction("Jump", throwIfNotFound: true);
         m_Player_Skill = m_Player.FindAction("Skill", throwIfNotFound: true);
         m_Player_PossessionEnter = m_Player.FindAction("PossessionEnter", throwIfNotFound: true);
-        m_Player_PossessionExit = m_Player.FindAction("PossessionExit", throwIfNotFound: true);
+        m_Player_AimPoint = m_Player.FindAction("AimPoint", throwIfNotFound: true);
+        m_Player_AimStick = m_Player.FindAction("AimStick", throwIfNotFound: true);
         m_Player_MiniMap = m_Player.FindAction("MiniMap", throwIfNotFound: true);
         m_Player_Pause = m_Player.FindAction("Pause", throwIfNotFound: true);
         m_Player_CameraLook = m_Player.FindAction("CameraLook", throwIfNotFound: true);
@@ -1053,7 +1085,8 @@ public partial class @Controls: IInputActionCollection2, IDisposable
     private readonly InputAction m_Player_Jump;
     private readonly InputAction m_Player_Skill;
     private readonly InputAction m_Player_PossessionEnter;
-    private readonly InputAction m_Player_PossessionExit;
+    private readonly InputAction m_Player_AimPoint;
+    private readonly InputAction m_Player_AimStick;
     private readonly InputAction m_Player_MiniMap;
     private readonly InputAction m_Player_Pause;
     private readonly InputAction m_Player_CameraLook;
@@ -1089,9 +1122,13 @@ public partial class @Controls: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @PossessionEnter => m_Wrapper.m_Player_PossessionEnter;
         /// <summary>
-        /// Provides access to the underlying input action "Player/PossessionExit".
+        /// Provides access to the underlying input action "Player/AimPoint".
         /// </summary>
-        public InputAction @PossessionExit => m_Wrapper.m_Player_PossessionExit;
+        public InputAction @AimPoint => m_Wrapper.m_Player_AimPoint;
+        /// <summary>
+        /// Provides access to the underlying input action "Player/AimStick".
+        /// </summary>
+        public InputAction @AimStick => m_Wrapper.m_Player_AimStick;
         /// <summary>
         /// Provides access to the underlying input action "Player/MiniMap".
         /// </summary>
@@ -1145,9 +1182,12 @@ public partial class @Controls: IInputActionCollection2, IDisposable
             @PossessionEnter.started += instance.OnPossessionEnter;
             @PossessionEnter.performed += instance.OnPossessionEnter;
             @PossessionEnter.canceled += instance.OnPossessionEnter;
-            @PossessionExit.started += instance.OnPossessionExit;
-            @PossessionExit.performed += instance.OnPossessionExit;
-            @PossessionExit.canceled += instance.OnPossessionExit;
+            @AimPoint.started += instance.OnAimPoint;
+            @AimPoint.performed += instance.OnAimPoint;
+            @AimPoint.canceled += instance.OnAimPoint;
+            @AimStick.started += instance.OnAimStick;
+            @AimStick.performed += instance.OnAimStick;
+            @AimStick.canceled += instance.OnAimStick;
             @MiniMap.started += instance.OnMiniMap;
             @MiniMap.performed += instance.OnMiniMap;
             @MiniMap.canceled += instance.OnMiniMap;
@@ -1183,9 +1223,12 @@ public partial class @Controls: IInputActionCollection2, IDisposable
             @PossessionEnter.started -= instance.OnPossessionEnter;
             @PossessionEnter.performed -= instance.OnPossessionEnter;
             @PossessionEnter.canceled -= instance.OnPossessionEnter;
-            @PossessionExit.started -= instance.OnPossessionExit;
-            @PossessionExit.performed -= instance.OnPossessionExit;
-            @PossessionExit.canceled -= instance.OnPossessionExit;
+            @AimPoint.started -= instance.OnAimPoint;
+            @AimPoint.performed -= instance.OnAimPoint;
+            @AimPoint.canceled -= instance.OnAimPoint;
+            @AimStick.started -= instance.OnAimStick;
+            @AimStick.performed -= instance.OnAimStick;
+            @AimStick.canceled -= instance.OnAimStick;
             @MiniMap.started -= instance.OnMiniMap;
             @MiniMap.performed -= instance.OnMiniMap;
             @MiniMap.canceled -= instance.OnMiniMap;
@@ -1531,12 +1574,19 @@ public partial class @Controls: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnPossessionEnter(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "PossessionExit" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "AimPoint" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnPossessionExit(InputAction.CallbackContext context);
+        void OnAimPoint(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "AimStick" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnAimStick(InputAction.CallbackContext context);
         /// <summary>
         /// Method invoked when associated input action "MiniMap" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>

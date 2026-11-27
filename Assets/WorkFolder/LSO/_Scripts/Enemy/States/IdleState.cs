@@ -22,7 +22,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.States
 
         protected override bool OnUpdate()
         {
-            if (!_enemy.Sensor.HasTarget)
+            if (_enemy.PossessLocked || !_enemy.Sensor.HasTarget)
                 return false;
 
             _enemy.ChangeState(EnemyStateType.Detect);

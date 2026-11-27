@@ -52,13 +52,22 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "PossessionExit",
-                    "type": "Button",
-                    "id": "57418630-a6ef-40e2-8ada-76f97db25f3a",
-                    "expectedControlType": "",
+                    "name": "AimPoint",
+                    "type": "Value",
+                    "id": "4f7c1a2e-8b3d-4c6a-9e15-2d7b8f0a6c31",
+                    "expectedControlType": "Vector2",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": false
+                    "initialStateCheck": true
+                },
+                {
+                    "name": "AimStick",
+                    "type": "Value",
+                    "id": "b83e5f17-6a2c-4d9b-8f41-0c5e7a3d2b18",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
                 },
                 {
                     "name": "MiniMap",
@@ -275,6 +284,28 @@
                     "action": "CameraLook",
                     "isComposite": false,
                     "isPartOfComposite": true
+                },
+                {
+                    "name": "",
+                    "id": "9a2e6d41-3c7b-4f58-b0e2-7d1c5a8f3e96",
+                    "path": "<Mouse>/position",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "AimPoint",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e1d47b6a-5f2c-4a83-9c0e-6b8f3d2a7c54",
+                    "path": "<Gamepad>/rightStick",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Gamepad",
+                    "action": "AimStick",
+                    "isComposite": false,
+                    "isPartOfComposite": false
                 }
             ]
         },

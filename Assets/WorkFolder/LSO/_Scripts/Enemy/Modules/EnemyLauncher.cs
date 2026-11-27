@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using DevLib.ModuleSystem;
 using UnityEngine;
 using WorkFolder.LSO._Scripts.Enemy.Data;
+using WorkFolder.LSO._Scripts.Enemy.Interfaces;
 using EnemyBase = WorkFolder.LSO._Scripts.Enemy.Enemy;
 
 namespace WorkFolder.LSO._Scripts.Enemy.Modules
@@ -16,6 +17,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
         private EnemyBase _enemy;
         private Rigidbody2D _body;
         private Collider2D _collider;
+        private Collider2D _bodyCollider;
         private ContactFilter2D _wallFilter;
         private ContactFilter2D _enemyFilter;
         private Vector2 _velocity;
@@ -23,12 +25,22 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
         private float _gravity;
         private int _bounces;
 
+        public Bounds BodyBounds => _bodyCollider.bounds;
+
+        public void StopLaunch()
+        {
+            _body.gravityScale = _gravity;
+            _body.linearVelocity = Vector2.zero;
+            _velocity = Vector2.zero;
+            _remainTime = 0f;
+        }
+
         private void FixedUpdate()
         {
             if (_enemy.State != EnemyStateType.Launched)
                 return;
 
-            if (!CheckWall() || !HitEnemies())
+            if (!CheckWall() || !HitEnemies(_velocity, _hitEnemies))
                 return;
 
             _body.linearVelocity = _velocity;
@@ -44,6 +56,9 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
             base.Initialize(owner);
             _body = owner.GetComponent<Rigidbody2D>();
             _collider = owner.GetComponent<Collider2D>();
+            foreach (Collider2D part in owner.GetComponentsInChildren<Collider2D>())
+                if (!part.isTrigger)
+                    _bodyCollider = part;
         }
 
         public void AfterInit()
@@ -62,6 +77,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
             if (_enemy.State == EnemyStateType.Launched)
                 return;
 
+            _enemy.IsTransported = false;
             _enemy.ChangeState(EnemyStateType.Launched);
             _gravity = _body.gravityScale;
             _body.gravityScale = 0f;
@@ -76,13 +92,19 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
         private bool CheckWall()
         {
             float distance = _velocity.magnitude * Time.fixedDeltaTime;
-            if (_body.Cast(_velocity.normalized, _wallFilter, _walls, distance) == 0)
+            if (_bodyCollider.Cast(_velocity.normalized, _wallFilter, _walls, distance) == 0)
                 return true;
 
             foreach (RaycastHit2D wall in _walls)
             {
                 if (Vector2.Dot(_velocity, wall.normal) >= 0f)
                     continue;
+
+                if (_enemy.Data.explodeOnHit)
+                {
+                    _enemy.Explode();
+                    return false;
+                }
 
                 if (wall.collider.TryGetComponent<BounceWall>(out _) && _bounces < _enemy.Rule.maxBounce)
                 {
@@ -99,7 +121,18 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
             return true;
         }
 
-        private bool HitEnemies()
+        public bool HasWall(Vector2 velocity)
+        {
+            _bodyCollider.Cast(velocity.normalized, _wallFilter, _walls,
+                velocity.magnitude * Time.fixedDeltaTime);
+            foreach (RaycastHit2D wall in _walls)
+                if (Vector2.Dot(velocity, wall.normal) < 0f)
+                    return true;
+
+            return false;
+        }
+
+        public bool HitEnemies(Vector2 velocity, HashSet<EnemyBase> hitEnemies)
         {
             Bounds bounds = _collider.bounds;
             bounds.Expand(_enemy.Rule.hitPadding * 2f);
@@ -108,16 +141,30 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
             foreach (Collider2D hit in _hits)
             {
                 EnemyBase target = hit.GetComponentInParent<EnemyBase>();
-                if (ReferenceEquals(target, _enemy) || !_hitEnemies.Add(target))
+                if (ReferenceEquals(target, _enemy) || target.IsPossessed || !hitEnemies.Add(target))
                     continue;
 
-                if (target.Blocks(_velocity))
+                if (_enemy.Data.explodeOnHit)
+                {
+                    _enemy.Explode();
+                    return false;
+                }
+
+                if (target.Blocks(velocity))
                 {
                     _enemy.Kill();
                     return false;
                 }
 
-                target.Launcher.Launch(_velocity * _enemy.Rule.hitSpeedScale, _enemy.Rule.hitFlyTime);
+                Vector2 hitSpeed = velocity * _enemy.Rule.hitSpeedScale;
+                if (target.LaunchReceiver is ILaunchReceiver receiver)
+                {
+                    if (receiver.Receive(_enemy, hitSpeed))
+                        return false;
+                    continue;
+                }
+
+                target.Launcher.Launch(hitSpeed, _enemy.Rule.hitFlyTime);
             }
 
             return true;

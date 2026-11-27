@@ -12,14 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 97ece721d6dc4e9b90b953cfaa5b677e, type: 3}
   m_Name: Enemy_Tall
   m_EditorClassIdentifier: Assembly-CSharp::WorkFolder.LSO._Scripts.Enemy.Data.EnemySO
+  <startEmpty>k__BackingField: 1
   <sightRange>k__BackingField: 0
   <sightAngle>k__BackingField: 140
   <sightHeight>k__BackingField: 2.5
   <attackRange>k__BackingField: 0
   <attackOffset>k__BackingField: 0
   <telegraphTime>k__BackingField: 0.6
-  <moveSpeed>k__BackingField: 0
-  <jumpPower>k__BackingField: 0
+  <moveSpeed>k__BackingField: 10
+  <jumpPower>k__BackingField: 30
   <canJump>k__BackingField: 1
   <sinkScale>k__BackingField: 0.45
   <minFlyHeight>k__BackingField: 1.5
@@ -34,9 +35,6 @@ MonoBehaviour:
   <dieOnRelease>k__BackingField: 1
   <dieOnPossess>k__BackingField: 0
   <possessTime>k__BackingField: 0
-  <possessedSpeedScale>k__BackingField: 1
-  <possessSpeed>k__BackingField: 10
-  <possessJump>k__BackingField: 30
   <possessLocked>k__BackingField: 0
   <frontGuard>k__BackingField: 0
   <invincible>k__BackingField: 0

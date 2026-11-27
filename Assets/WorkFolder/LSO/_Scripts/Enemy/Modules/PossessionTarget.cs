@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using CombatSystem;
 using DevLib.ModuleSystem;
 using UnityEngine;
@@ -16,7 +15,6 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
         [SerializeField] private Collider2D headZone;
         [SerializeField] private int possessedLayer;
 
-        private readonly HashSet<Collider2D> _players = new();
         private EnemyBase _enemy;
         private IControllableBody _body;
         private IHealth _hostHealth;
@@ -25,7 +23,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
 
         public PlayerBody Player { get; private set; }
         public IHealth HostHealth => _hostHealth;
-        
+
         public bool IsPossessed { get; private set; }
         public bool CanPossess => GetBlockReason() == null;
         public GameObject GameObject => _enemy.gameObject;
@@ -57,15 +55,9 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
             }
         }
 
-        private void OnDisable() => _players.Clear();
-
         public string GetBlockReason()
         {
             if (IsPossessed) return "이미 빙의 중";
-            if (!headZone.isActiveAndEnabled) return "머리 트리거 꺼짐";
-
-            _players.RemoveWhere(collider => collider == null || !collider.isActiveAndEnabled);
-            if (_players.Count == 0) return "머리에 안 닿음";
 
             foreach (EnemyStateType blocked in _enemy.Data.possessBlocked)
                 if (_enemy.State == blocked)
@@ -91,12 +83,14 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
             Player = player;
             _hostHealth = hostHealth;
             _timer = _enemy.Data.possessTime;
+            Vector2 velocity = _enemy.Mover.Velocity;
             IsPossessed = true;
             _originLayer = _enemy.gameObject.layer;
             _enemy.ChangeState(EnemyStateType.Possessed);
+            if (_enemy.Data.keepMomentum && _enemy.Mover is EnemyMover mover)
+                mover.InheritVelocity(velocity);
             _enemy.gameObject.layer = possessedLayer;
             headZone.enabled = false;
-            _players.Clear();
         }
 
         public void OnReleased()
@@ -108,12 +102,29 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
             _enemy.HandleReleased();
         }
 
+        public void Leave(Vector2 direction, IPossessable next)
+        {
+            if (!IsPossessed)
+                return;
+
+            Clear();
+            if (_enemy.Data.leaveEffect == LeaveEffect.Blast)
+            {
+                _enemy.Explode(next);
+                return;
+            }
+
+            if (_enemy.Data.leaveEffect == LeaveEffect.Recoil)
+                _enemy.PushEmpty(next);
+
+            _enemy.Launcher.Launch(direction.normalized * _enemy.Rule.launchSpeed, _enemy.Rule.launchTime);
+        }
+
         public void Clear()
         {
             if (!IsPossessed)
                 return;
 
-            _players.Clear();
             headZone.enabled = true;
             _enemy.gameObject.layer = _originLayer;
             _hostHealth = default;
@@ -126,28 +137,6 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
             PossessionController controller = Player.GetModule<TrapResolver>().Controller;
             if (!controller.TryRelease())
                 controller.ForceRelease(ExitCenter);
-        }
-
-        private void OnTriggerEnter2D(Collider2D other)
-        {
-            TrackPlayer(other);
-        }
-
-        private void OnTriggerStay2D(Collider2D other)
-        {
-            TrackPlayer(other);
-        }
-
-        private void TrackPlayer(Collider2D other)
-        {
-            var player = other.GetComponentInParent<PlayerBody>();
-            if (player != null && player.isActiveAndEnabled)
-                _players.Add(other);
-        }
-
-        private void OnTriggerExit2D(Collider2D other)
-        {
-            _players.Remove(other);
         }
     }
 }

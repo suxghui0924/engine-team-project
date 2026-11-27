@@ -18,7 +18,6 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
         private float _jumpPower;
 
         public Vector2 Velocity => _body.linearVelocity;
-        private float MoveScale => _enemy.IsPossessed ? _enemy.Data.possessedSpeedScale : 1f;
 
         private void FixedUpdate()
         {
@@ -61,7 +60,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
         public void MoveRigidbody(float direction)
         {
             Vector2 velocity = _body.linearVelocity;
-            velocity.x = Mathf.Clamp(direction, -1f, 1f) * _speed * MoveScale;
+            velocity.x = Mathf.Clamp(direction, -1f, 1f) * _speed;
             _body.linearVelocity = velocity;
         }
 
@@ -72,7 +71,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
                 target = 0f;
 
             Vector2 velocity = _body.linearVelocity;
-            velocity.y = target * _speed * MoveScale;
+            velocity.y = target * _speed;
             _body.linearVelocity = velocity;
         }
 

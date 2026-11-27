@@ -11,7 +11,8 @@ namespace WorkFolder.LSO._Scripts.Enemy.Data
         Return,
         Possessed,
         Empty,
-        Launched
+        Launched,
+        Roll
     }
     
     

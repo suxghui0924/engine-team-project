@@ -31,7 +31,6 @@ MonoBehaviour:
   <possessBlocked>k__BackingField: 0300000004000000
   <dieOnRelease>k__BackingField: 1
   <possessTime>k__BackingField: 0
-  <possessedSpeedScale>k__BackingField: 1
   <waterBound>k__BackingField: 0
   <invincible>k__BackingField: 0
   <startGuarding>k__BackingField: 0
