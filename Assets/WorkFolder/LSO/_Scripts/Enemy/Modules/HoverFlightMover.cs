@@ -66,12 +66,8 @@ namespace WorkFolder.LSO._Scripts.Enemy.Modules
 
         public void MoveRigidbody(float direction)
         {
-            float speed = _enemy.Data.moveSpeed;
-            if (_enemy.IsPossessed)
-            {
-                float flyTime = _possessed ? _flyTimer : _enemy.Data.flyTime;
-                speed = flyTime > 0f ? _enemy.Data.possessSpeed : _enemy.Data.walkSpeed;
-            }
+            float flyTime = _possessed ? _flyTimer : _enemy.Data.flyTime;
+            float speed = _enemy.IsPossessed && flyTime <= 0f ? _enemy.Data.walkSpeed : _enemy.Data.moveSpeed;
 
             Vector2 velocity = _body.linearVelocity;
             velocity.x = Mathf.Clamp(direction, -1f, 1f) * speed;

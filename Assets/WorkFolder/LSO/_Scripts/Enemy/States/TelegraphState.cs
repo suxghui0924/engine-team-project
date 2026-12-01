@@ -1,6 +1,7 @@
 using DevLib.FsmSystem.Runtime;
 using UnityEngine;
 using WorkFolder.LSO._Scripts.Enemy.Data;
+using WorkFolder.LSO._Scripts.Enemy.Skills;
 using EnemyBase = WorkFolder.LSO._Scripts.Enemy.Enemy;
 
 namespace WorkFolder.LSO._Scripts.Enemy.States
@@ -18,6 +19,11 @@ namespace WorkFolder.LSO._Scripts.Enemy.States
         public override void Enter()
         {
             _timer = _enemy.Data.telegraphTime;
+            if (_enemy.SelectedSkill is EnemyLeapSkill leap)
+            {
+                leap.Prepare();
+                _timer = leap.TelegraphTime;
+            }
             _enemy.Mover.StopImplement();
             _enemy.Renderer.RenderClip(_stateSO.animHash.HashValue);
         }
@@ -30,6 +36,12 @@ namespace WorkFolder.LSO._Scripts.Enemy.States
 
             _enemy.ChangeState(EnemyStateType.Attack);
             return true;
+        }
+
+        public override void Exit()
+        {
+            if (_enemy.State != EnemyStateType.Attack && _enemy.SelectedSkill is EnemyLeapSkill leap)
+                leap.CancelPrepare();
         }
     }
 }

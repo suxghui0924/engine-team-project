@@ -1,4 +1,5 @@
 using CombatSystem;
+using System.Collections.Generic;
 using DevLib.FsmSystem.Runtime;
 using DevLib.ModuleSystem;
 using SkillSystem;
@@ -15,6 +16,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
     public sealed class Enemy : ModuleOwner, IDamageable, ICameraState, IRoomResettable
     {
         private const float StableSpeed = 0.5f;
+        private static readonly List<Enemy> _activeBodies = new();
 
         [SerializeField] private EnemySO data;
         [SerializeField] private EnemyRuleSO rule;
@@ -29,6 +31,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
         private bool _inView = true;
         private bool _dead;
         private bool _killPending;
+        private bool _emptyFallback;
 
         public event System.Action<EnemyStateType> StateChanged;
         public event System.Action Died;
@@ -37,6 +40,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
         public event System.Action KnockedOut;
 
         public EnemySO Data => data;
+        public static IReadOnlyList<Enemy> ActiveBodies => _activeBodies;
         public EnemyRuleSO Rule => rule;
         public Vector2 HomePos => transform.position + _homeLocal - transform.localPosition;
 
@@ -48,11 +52,14 @@ namespace WorkFolder.LSO._Scripts.Enemy
         public IHealth Health { get; private set; }
         public IPossessionTarget Possession { get; private set; }
         public EnemyLauncher Launcher { get; private set; }
+        public ILaunchReceiver LaunchReceiver { get; private set; }
         public Transform CameraTarget { get; private set; }
         public ISkill SelectedSkill { get; private set; }
         public EnemyStateType State { get; private set; }
 
         public bool IsPossessed => Possession.IsPossessed;
+        public bool IsEmpty => State == EnemyStateType.Empty;
+        public bool IsTransported { get; set; }
         public bool IsGuarding { get; set; }
         public bool PossessLocked { get; set; }
         public bool HazardImmune { get; set; }
@@ -81,8 +88,12 @@ namespace WorkFolder.LSO._Scripts.Enemy
             Health.OnDead += Kill;
             
             _fsm = new StateMachine(gameObject, stateList.states);
-            ChangeState(EnemyStateType.Idle);
+            ChangeState(data.startEmpty ? EnemyStateType.Empty : DefaultState);
         }
+
+        private void OnEnable() => _activeBodies.Add(this);
+
+        private void OnDisable() => _activeBodies.Remove(this);
 
         private void Update()
         {
@@ -95,7 +106,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
             if (SkillModule.CurrentSkill is { IsUsing: true } activeSkill)
                 activeSkill.OnUpdateSkill();
 
-            if (_dead || IsPossessed)
+            if (_dead || IsPossessed || IsTransported)
                 return;
 
             bool inView = IsInView();
@@ -110,7 +121,8 @@ namespace WorkFolder.LSO._Scripts.Enemy
                 return;
 
             Sensor.Tick(Time.deltaTime);
-            _fsm.UpdateMachine();
+            if (!_emptyFallback)
+                _fsm.UpdateMachine();
         }
 
         private void OnDestroy() => Health.OnDead -= Kill;
@@ -129,6 +141,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
             Health = GetModule<IHealth>();
             Possession = GetModule<IPossessionTarget>();
             Launcher = GetModule<EnemyLauncher>();
+            LaunchReceiver = GetModule<ILaunchReceiver>();
             CameraTarget = GetComponentInChildren<CamTargetDriver>().transform;
         }
 
@@ -137,6 +150,16 @@ namespace WorkFolder.LSO._Scripts.Enemy
             State = type;
             if (data.startGuarding)
                 IsGuarding = type is EnemyStateType.Idle or EnemyStateType.Detect or EnemyStateType.Chase or EnemyStateType.Return;
+            _emptyFallback = type == EnemyStateType.Empty && !HasState(type);
+            if (_emptyFallback)
+            {
+                Mover.StopImplement();
+                Sensor.ClearTarget();
+                Renderer.RenderClip(GetStateHash(EnemyStateType.Idle));
+                StateChanged?.Invoke(type);
+                return;
+            }
+
             _fsm.ChangeState((int)type);
             StateChanged?.Invoke(type);
         }
@@ -154,6 +177,8 @@ namespace WorkFolder.LSO._Scripts.Enemy
 
             return 0;
         }
+
+        public EnemyStateType DefaultState => data.idleState;
 
         public void ApplyHitStun()
         {
@@ -192,7 +217,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
             if (_dead || IsPossessed || State == EnemyStateType.Launched)
                 return false;
 
-            Bounds bounds = GetComponent<Collider2D>().bounds;
+            Bounds bounds = Launcher.BodyBounds;
             float radius = Mathf.Max(bounds.size.x, bounds.size.y) * 0.5f + rule.blastRadius;
             Vector2 direction = (Vector2)bounds.center - center;
             if (direction.magnitude > radius)
@@ -203,6 +228,34 @@ namespace WorkFolder.LSO._Scripts.Enemy
         }
 
         public void HandleKnockedOut() => KnockedOut?.Invoke();
+
+        public void PushEmpty(IPossessable next)
+        {
+            Vector2 center = Launcher.BodyBounds.center;
+            foreach (Enemy target in _activeBodies)
+            {
+                if (ReferenceEquals(target, this) || ReferenceEquals(target.Possession, next) ||
+                    !target.IsEmpty || target.IsPossessed || target.IsTransported)
+                    continue;
+
+                Vector2 offset = (Vector2)target.Launcher.BodyBounds.center - center;
+                if (offset.sqrMagnitude > rule.recoilRadius * rule.recoilRadius)
+                    continue;
+
+                target.GetComponent<Rigidbody2D>().linearVelocity =
+                    new Vector2(Mathf.Sign(offset.x) * rule.recoilSpeed, rule.recoilLift);
+            }
+        }
+
+        public void Explode(IPossessable next = default)
+        {
+            Vector2 center = Launcher.BodyBounds.center;
+            foreach (Enemy target in _activeBodies)
+                if (!ReferenceEquals(target, this) && !ReferenceEquals(target.Possession, next))
+                    target.TryBlast(center);
+
+            Die();
+        }
 
         public void ResetForRoom() => Respawn();
 
@@ -244,6 +297,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
             PossessLocked = data.possessLocked;
             HazardImmune = false;
             KeepOnRelease = false;
+            IsTransported = false;
             _inView = true;
             transform.localPosition = _homeLocal;
             _stunTimer = 0f;
@@ -256,7 +310,16 @@ namespace WorkFolder.LSO._Scripts.Enemy
                 activeSkill.StopSkill();
 
             Respawned?.Invoke();
-            ChangeState(EnemyStateType.Idle);
+            ChangeState(data.startEmpty ? EnemyStateType.Empty : DefaultState);
+        }
+
+        private bool HasState(EnemyStateType type)
+        {
+            foreach (StateSO state in stateList.states)
+                if (state.assetIndex == (int)type)
+                    return true;
+
+            return false;
         }
 
         private bool IsInView()
@@ -269,7 +332,7 @@ namespace WorkFolder.LSO._Scripts.Enemy
 
         private bool IsFrontHit(Vector2 direction) => Vector2.Dot(direction, Renderer.FacingDirection) < 0f;
 
-        private void Die()
+        public void Die()
         {
             if (_dead)
                 return;

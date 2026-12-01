@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc6384b8cb604e3381a74572bf7b9c2a, type: 3}
+  m_Name: StateList_Chaser
+  m_EditorClassIdentifier: FsmSystem_assembly::DevLib.FsmSystem.Runtime.StateListSO
+  generatePath: 
+  enumName: Base
+  states:
+  - {fileID: 11400000, guid: 92b607519c23400d9fabc448a598d93e, type: 2}
+  - {fileID: 11400000, guid: 7047842645224dbc99bc0ba26722d1af, type: 2}
+  - {fileID: 11400000, guid: 252b2bf8e5444b87922b922a2bb17e82, type: 2}
+  - {fileID: 11400000, guid: 32d7bcb2dca74316a3bbeefc4460828c, type: 2}
+  - {fileID: 11400000, guid: 94d175c33e664f0c86f7898c65a626e4, type: 2}
+  - {fileID: 11400000, guid: c6a6aa0c77a53898ab7a3df28f2cb669, type: 2}
+  - {fileID: 11400000, guid: 222fd5239d6846329e1d6a2279d29156, type: 2}

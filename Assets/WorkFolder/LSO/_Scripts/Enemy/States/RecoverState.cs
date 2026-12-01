@@ -1,6 +1,7 @@
 using DevLib.FsmSystem.Runtime;
 using UnityEngine;
 using WorkFolder.LSO._Scripts.Enemy.Data;
+using WorkFolder.LSO._Scripts.Enemy.Skills;
 using EnemyBase = WorkFolder.LSO._Scripts.Enemy.Enemy;
 
 namespace WorkFolder.LSO._Scripts.Enemy.States
@@ -17,7 +18,7 @@ namespace WorkFolder.LSO._Scripts.Enemy.States
 
         public override void Enter()
         {
-            _timer = _enemy.Rule.recoverTime;
+            _timer = _enemy.SelectedSkill is EnemyLeapSkill leap ? leap.RecoverTime : _enemy.Rule.recoverTime;
             _enemy.Mover.StopImplement();
             _enemy.Renderer.RenderClip(_stateSO.animHash.HashValue);
         }
@@ -28,7 +29,8 @@ namespace WorkFolder.LSO._Scripts.Enemy.States
             if (_timer > 0f)
                 return false;
 
-            _enemy.ChangeState(_enemy.Sensor.HasTarget ? EnemyStateType.Chase : EnemyStateType.Return);
+            _enemy.ChangeState(_enemy.SelectedSkill is EnemyLeapSkill ? EnemyStateType.Idle :
+                _enemy.Sensor.HasTarget ? EnemyStateType.Chase : EnemyStateType.Return);
             return true;
         }
     }
