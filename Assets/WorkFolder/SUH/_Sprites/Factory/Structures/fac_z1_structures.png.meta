@@ -1,0 +1,377 @@
+fileFormatVersion: 2
+guid: 793ac7d39eab735ee490d10eea98c6f9
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 5245458792324591371
+    second: fac_z1_truss_bridge
+  - first:
+      213: 7172211931268632063
+    second: fac_z1_truss_tower
+  - first:
+      213: 160511212121670409
+    second: fac_z1_catwalk
+  - first:
+      213: -4505209305299118091
+    second: fac_z1_girder
+  - first:
+      213: 7490737657655025801
+    second: fac_z1_pipe_h
+  - first:
+      213: -2111445703482795719
+    second: fac_z1_pipe_v
+  - first:
+      213: 5859685981738750118
+    second: fac_z1_fg_pipes
+  - first:
+      213: -8916359133198481070
+    second: fac_z1_fg_beam
+  - first:
+      213: -497224930335856751
+    second: fac_z1_fg_chain
+  - first:
+      213: 8908334745534877097
+    second: fac_z1_fg_hook
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 1
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 0
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: fac_z1_truss_bridge
+      rect:
+        serializedVersion: 2
+        x: 772
+        y: 668
+        width: 200
+        height: 100
+      alignment: 9
+      pivot: {x: 0.5, y: 1}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 55e73569809002c3f28a884402ac532d
+      internalID: 5245458792324591371
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fac_z1_truss_tower
+      rect:
+        serializedVersion: 2
+        x: 916
+        y: 816
+        width: 100
+        height: 200
+      alignment: 9
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d6ac9180dee50c617504c6138e66dcf8
+      internalID: 7172211931268632063
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fac_z1_catwalk
+      rect:
+        serializedVersion: 2
+        x: 8
+        y: 480
+        width: 200
+        height: 80
+      alignment: 9
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 49d1b1adc650569e43c9782de53295ad
+      internalID: 160511212121670409
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fac_z1_girder
+      rect:
+        serializedVersion: 2
+        x: 216
+        y: 514
+        width: 200
+        height: 46
+      alignment: 9
+      pivot: {x: 0.5, y: 1}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 022512c739ac9022738493d2e7d42c91
+      internalID: -4505209305299118091
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fac_z1_pipe_h
+      rect:
+        serializedVersion: 2
+        x: 424
+        y: 520
+        width: 200
+        height: 40
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7b6ad9307c29a04487d21ba96490810c
+      internalID: 7490737657655025801
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fac_z1_pipe_v
+      rect:
+        serializedVersion: 2
+        x: 8
+        y: 568
+        width: 40
+        height: 200
+      alignment: 9
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4078c329254ed70c75da5421bb08f989
+      internalID: -2111445703482795719
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fac_z1_fg_pipes
+      rect:
+        serializedVersion: 2
+        x: 8
+        y: 776
+        width: 900
+        height: 240
+      alignment: 9
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 06c01c0f675429159eca4f57c8993f47
+      internalID: 5859685981738750118
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fac_z1_fg_beam
+      rect:
+        serializedVersion: 2
+        x: 56
+        y: 568
+        width: 640
+        height: 200
+      alignment: 9
+      pivot: {x: 0, y: 1}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ff1057daa0a87f42437fe777fbe933a2
+      internalID: -8916359133198481070
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fac_z1_fg_chain
+      rect:
+        serializedVersion: 2
+        x: 980
+        y: 668
+        width: 24
+        height: 100
+      alignment: 9
+      pivot: {x: 0.5, y: 1}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ee2adc6bb28a74f9758f4d8061aa6822
+      internalID: -497224930335856751
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fac_z1_fg_hook
+      rect:
+        serializedVersion: 2
+        x: 704
+        y: 648
+        width: 60
+        height: 120
+      alignment: 9
+      pivot: {x: 0.5, y: 1}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 001f146c8f2f4457926bd7f962483034
+      internalID: 8908334745534877097
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 8bb1290ad440d7dd0cad7e62e6a08007
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      fac_z1_catwalk: 160511212121670409
+      fac_z1_fg_beam: -8916359133198481070
+      fac_z1_fg_chain: -497224930335856751
+      fac_z1_fg_hook: 8908334745534877097
+      fac_z1_fg_pipes: 5859685981738750118
+      fac_z1_girder: -4505209305299118091
+      fac_z1_pipe_h: 7490737657655025801
+      fac_z1_pipe_v: -2111445703482795719
+      fac_z1_truss_bridge: 5245458792324591371
+      fac_z1_truss_tower: 7172211931268632063
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
