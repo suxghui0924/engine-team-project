@@ -50,6 +50,7 @@ namespace WorkFolder.SUH._Scripts.Game
         [SerializeField] private CanvasGroup labelGroup;
         [SerializeField] private LevelRunner level;
         [SerializeField] private GameObject[] pong;
+        [SerializeField] private GameObject[] paddles;
         [SerializeField] private StageSelect select;
         [SerializeField] private RailFx rail;
         [SerializeField] private SpriteRenderer railBall;
@@ -284,14 +285,19 @@ namespace WorkFolder.SUH._Scripts.Game
         {
             ball.Freeze();
             Vector2 from = ball.transform.position;
-            Vector2 to = level.ChainEnd;
-            await Tween(Mathf.Clamp(Vector2.Distance(from, to) * .03f, .6f, 2f), rate => ball.transform.position = Vector2.Lerp(from, to, Smooth(rate)));
+            Vector2 tip = level.ChainEnd;
+            await Tween(.3f, rate => ball.transform.position = Vector2.Lerp(from, tip, Smooth(rate)));
+            Vector2 to = level.ExitPos;
+            await Tween(Mathf.Clamp(Vector2.Distance(tip, to) / 40f, .6f, 3f), rate => ball.transform.position = Vector2.Lerp(tip, to, rate));
             await FadeSprite(cover, 0f, 1f, .4f);
             ball.SetVisible(false);
         }
 
         private async UniTask EnterByRail(int index)
         {
+            foreach (GameObject part in paddles)
+                part.SetActive(false);
+
             level.Load(index);
             _label.text = level.Id.ToUpper();
             labelGroup.alpha = 1f;

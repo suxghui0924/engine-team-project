@@ -13,18 +13,27 @@ namespace WorkFolder.SUH._Scripts.Game
             Check
         }
 
+        private sealed class Line
+        {
+            public Vector2 Start;
+            public Vector2 Pos;
+            public bool Secret;
+        }
+
         private sealed class Pickup
         {
             public Transform Mark;
             public SpriteRenderer Render;
             public Kind Kind;
+            public float Frame = -1f;
         }
 
         private const float Half = .2f;
         private const float PickRange = .7f;
         private const float FollowRate = 5f;
         private const float ExitSize = 1.4f;
-        private const float ChainMax = 120f;
+        private const float TipRange = 1.3f;
+        private const float FrameRate = 14f;
 
         private static readonly string[] Order =
         {
@@ -45,13 +54,17 @@ namespace WorkFolder.SUH._Scripts.Game
         [SerializeField] private SpriteRenderer marker;
         [SerializeField] private Sprite ringSprite;
         [SerializeField] private Sprite gemSprite;
+        [SerializeField] private Sprite[] spikeSprites;
+        [SerializeField] private Sprite[] checkFrames;
         [SerializeField] private PlayerBall ball;
         [SerializeField] private Camera view;
         [SerializeField] private Transform[] stick;
-        [SerializeField] private RailFx chain;
+        [SerializeField] private RailFx[] chains;
         [SerializeField] private RailFx lead;
 
         private readonly List<Pickup> _pickups = new();
+        private readonly List<GameObject> _spikes = new();
+        private readonly List<Line> _lines = new();
         private LevelMap _map;
         private Vector2 _origin;
         private Vector2 _respawn;
@@ -74,8 +87,6 @@ namespace WorkFolder.SUH._Scripts.Game
         public Vector2 Focus => view.transform.position;
 
         public Vector2 ExitPos { get; private set; }
-
-        public Vector2 ExitDir { get; private set; }
 
         public Vector2 SpawnDir { get; private set; }
 
@@ -101,6 +112,20 @@ namespace WorkFolder.SUH._Scripts.Game
             if (_map.Hazard(TileX(pos.x), TileY(pos.y)))
             {
                 ball.Respawn(_respawn);
+                return;
+            }
+
+            Animate();
+
+            foreach (Line line in _lines)
+            {
+                if ((line.Start - pos).sqrMagnitude > TipRange * TipRange)
+                    continue;
+
+                Active = false;
+                ChainEnd = line.Start;
+                ExitPos = line.Pos;
+                Reached?.Invoke(line.Secret);
                 return;
             }
 
@@ -153,17 +178,35 @@ namespace WorkFolder.SUH._Scripts.Game
             foreach (Vector2 point in _map.Gems)
                 Place(point, Kind.Gem, gemSprite, GemColor, .7f);
             foreach (Vector2 point in _map.Checks)
-                Place(point, Kind.Check, marker.sprite, CheckColor, .25f);
+                Place(point, Kind.Check, checkFrames[0], Color.white, .5f);
+            foreach (Vector2 point in _map.Spikes)
+                PlaceSpike(point);
 
             Vector3 cam = view.transform.position;
             view.transform.position = new(_respawn.x, _respawn.y, cam.z);
-            ExitPos = _origin + new Vector2(_map.Exits[0].x, -_map.Exits[0].y) * LevelMap.Tile;
-            ExitDir = OpenDir(ExitPos);
-            SpawnDir = _map.Entry == Vector2.zero ? OpenDir(_respawn) : new Vector2(_map.Entry.x, -_map.Entry.y);
-            ChainEnd = ChainTip(ExitPos, ExitDir);
-            chain.Show(ExitPos, ChainEnd);
-            LeadEnd = ChainTip(_respawn, SpawnDir);
-            lead.Show(_respawn, LeadEnd);
+            ExitPos = World(_map.Exits[0]);
+            ChainEnd = ExitPos;
+
+            for (int i = 0; i < _map.Rails.Count && i < chains.Length; i++)
+            {
+                ExitRail rail = _map.Rails[i];
+                _lines.Add(new Line { Start = World(rail.Start), Pos = World(rail.Pos), Secret = _map.Secrets.Exists(point => (point - rail.Pos).sqrMagnitude < .01f) });
+                chains[i].Show(World(rail.Start), World(rail.End));
+            }
+
+            if (_map.HasEntry)
+            {
+                LeadEnd = World(_map.Entry);
+                SpawnDir = (LeadEnd - _respawn).normalized;
+                lead.Show(_respawn, LeadEnd);
+            }
+            else
+            {
+                SpawnDir = OpenDir(_respawn);
+                LeadEnd = _respawn + SpawnDir * 6f;
+                lead.Hide();
+            }
+
             Active = true;
         }
 
@@ -188,28 +231,6 @@ namespace WorkFolder.SUH._Scripts.Game
             return pick;
         }
 
-        private Vector2 ChainTip(Vector2 from, Vector2 dir)
-        {
-            Vector2 side = new(-dir.y, dir.x);
-            bool inWall = false;
-            float reach = LevelMap.Tile;
-
-            while (reach < ChainMax)
-            {
-                Vector2 pos = from + dir * reach;
-                bool wall = SolidAt(pos.x + side.x * (Half + .05f), pos.y + side.y * (Half + .05f)) ||
-                            SolidAt(pos.x - side.x * (Half + .05f), pos.y - side.y * (Half + .05f));
-                if (wall)
-                    inWall = true;
-                else if (inWall)
-                    break;
-
-                reach += LevelMap.Tile;
-            }
-
-            return from + dir * reach;
-        }
-
         public bool Blocked(Vector2 center) =>
             SolidAt(center.x - Half, center.y - Half) || SolidAt(center.x + Half, center.y - Half) ||
             SolidAt(center.x - Half, center.y + Half) || SolidAt(center.x + Half, center.y + Half);
@@ -217,8 +238,11 @@ namespace WorkFolder.SUH._Scripts.Game
         private void Unload()
         {
             Active = false;
-            chain.Hide();
+            foreach (RailFx rail in chains)
+                rail.Hide();
+
             lead.Hide();
+            _lines.Clear();
             _pointer.gameObject.SetActive(false);
             Gems = 0;
             Marks.Clear();
@@ -227,6 +251,23 @@ namespace WorkFolder.SUH._Scripts.Game
                 Destroy(pickup.Mark.gameObject);
 
             _pickups.Clear();
+
+            foreach (GameObject spike in _spikes)
+                Destroy(spike);
+
+            _spikes.Clear();
+        }
+
+        private void Animate()
+        {
+            foreach (Pickup pickup in _pickups)
+            {
+                if (pickup.Kind != Kind.Check || pickup.Frame < 0f)
+                    continue;
+
+                pickup.Frame = Mathf.Min(pickup.Frame + FrameRate * Time.deltaTime, checkFrames.Length - 1);
+                pickup.Render.sprite = checkFrames[(int)pickup.Frame];
+            }
         }
 
         private void Pulse()
@@ -269,6 +310,8 @@ namespace WorkFolder.SUH._Scripts.Game
                 case Kind.Exit:
                 case Kind.Secret:
                     Active = false;
+                    ChainEnd = pickup.Mark.position;
+                    ExitPos = pickup.Mark.position;
                     Reached?.Invoke(pickup.Kind == Kind.Secret);
                     return true;
 
@@ -281,7 +324,8 @@ namespace WorkFolder.SUH._Scripts.Game
 
                 default:
                     _respawn = pickup.Mark.position;
-                    pickup.Render.color = Color.white;
+                    if (pickup.Frame < 0f)
+                        pickup.Frame = 1f;
                     return false;
             }
         }
@@ -298,6 +342,31 @@ namespace WorkFolder.SUH._Scripts.Game
             _pickups.Add(new Pickup { Mark = mark.transform, Render = mark, Kind = kind });
             if (kind != Kind.Check)
                 Marks.Add(mark.transform);
+        }
+
+        private void PlaceSpike(Vector2 point)
+        {
+            int tx = Mathf.FloorToInt(point.x);
+            int ty = Mathf.FloorToInt(point.y);
+            int slot = 1;
+            Vector2 wall = Vector2.down;
+
+            if (_map.Solid(tx, ty + 1)) { slot = 1; wall = Vector2.down; }
+            else if (_map.Solid(tx, ty - 1)) { slot = 6; wall = Vector2.up; }
+            else if (_map.Solid(tx + 1, ty)) { slot = 3; wall = Vector2.right; }
+            else if (_map.Solid(tx - 1, ty)) { slot = 4; wall = Vector2.left; }
+            else if (_map.Solid(tx + 1, ty + 1)) { slot = 0; wall = new(1f, -1f); }
+            else if (_map.Solid(tx - 1, ty + 1)) { slot = 2; wall = new(-1f, -1f); }
+            else if (_map.Solid(tx + 1, ty - 1)) { slot = 5; wall = new(1f, 1f); }
+            else if (_map.Solid(tx - 1, ty - 1)) { slot = 7; wall = new(-1f, 1f); }
+
+            SpriteRenderer mark = Instantiate(marker, transform);
+            mark.sprite = spikeSprites[slot];
+            mark.color = Color.white;
+            mark.transform.position = _origin + new Vector2(point.x, -point.y) * LevelMap.Tile + wall * (LevelMap.Tile * .5f);
+            mark.transform.localScale = Vector3.one;
+            mark.gameObject.SetActive(true);
+            _spikes.Add(mark.gameObject);
         }
 
         private Vector2 Free(Vector2 around)
@@ -319,6 +388,8 @@ namespace WorkFolder.SUH._Scripts.Game
         }
 
         private bool SolidAt(float x, float y) => _map.Solid(TileX(x), TileY(y));
+
+        private Vector2 World(Vector2 tile) => _origin + new Vector2(tile.x, -tile.y) * LevelMap.Tile;
 
         private int TileX(float x) => Mathf.FloorToInt((x - _origin.x) / LevelMap.Tile);
 

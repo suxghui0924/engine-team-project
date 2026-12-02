@@ -19,6 +19,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float BallHalf = .225f;
         private const float PaddleHalfW = .125f;
         private const float PaddleHalfH = .6f;
+        private const float PaddleReach = .6f;
         private const float SideX = 9.5f;
         private const float AimRange = 4.5f;
         private const float AssistRadius = 1.1f;
@@ -306,6 +307,9 @@ namespace WorkFolder.SUH._Scripts.Game
                     _heading.y = -_heading.y;
                 else
                     pos = rise;
+
+                Bounce(leftPaddle, -1f, ref pos);
+                Bounce(rightPaddle, 1f, ref pos);
             }
 
             transform.position = pos;
@@ -351,7 +355,8 @@ namespace WorkFolder.SUH._Scripts.Game
                 return;
 
             float face = paddle.position.x - side * (PaddleHalfW + BallHalf);
-            if ((pos.x - face) * side < 0f)
+            float past = (pos.x - face) * side;
+            if (past < 0f || past > PaddleReach)
                 return;
 
             if (Mathf.Abs(pos.y - paddle.position.y) > PaddleHalfH + BallHalf)
