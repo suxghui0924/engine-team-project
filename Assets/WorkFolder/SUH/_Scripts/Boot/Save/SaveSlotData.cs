@@ -12,6 +12,9 @@ namespace WorkFolder.SUH._Scripts.Boot.Save
         public string savedAt = "";
         public float playSeconds;
         public int progressPercent;
+        public int stage;
+        public int unlocked;
+        public int gems;
     }
 
     [Serializable]

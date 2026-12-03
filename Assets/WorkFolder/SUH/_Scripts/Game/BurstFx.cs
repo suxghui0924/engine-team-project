@@ -71,19 +71,23 @@ namespace WorkFolder.SUH._Scripts.Game
                 _age = -1f;
         }
 
-        public void Play(Vector2 center)
+        public void Play(Vector2 center) => Play(center, 1f);
+
+        public void PlayBody(Vector2 center) => Play(center, .25f);
+
+        private void Play(Vector2 center, float scale)
         {
             _age = 0f;
 
             for (int i = 0; i < SquareCount; i++)
             {
                 Vector2 dir = Random.insideUnitCircle.normalized;
-                _squareDir[i] = dir * Random.Range(3f, 11f);
+                _squareDir[i] = dir * (Random.Range(3f, 11f) * scale);
                 _squareSpin[i] = Random.Range(-240f, 240f);
 
                 Transform square = _squares[i].transform;
-                square.position = center + dir * Random.Range(0f, .8f);
-                square.localScale = Vector3.one * Random.Range(.35f, 1.5f);
+                square.position = center + dir * (Random.Range(0f, .8f) * scale);
+                square.localScale = Vector3.one * (Random.Range(.35f, 1.5f) * scale);
                 square.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 90f));
                 _squares[i].gameObject.SetActive(true);
             }
@@ -91,11 +95,11 @@ namespace WorkFolder.SUH._Scripts.Game
             for (int i = 0; i < LineCount; i++)
             {
                 Vector2 dir = Random.insideUnitCircle.normalized;
-                _lineDir[i] = dir * Random.Range(10f, 20f);
+                _lineDir[i] = dir * (Random.Range(10f, 20f) * scale);
 
                 Transform line = _lines[i].transform;
-                line.position = center + dir * Random.Range(.2f, 1f);
-                line.localScale = new(Random.Range(.8f, 2.4f), .04f, 1f);
+                line.position = center + dir * (Random.Range(.2f, 1f) * scale);
+                line.localScale = new(Random.Range(.8f, 2.4f) * scale, .04f * scale, 1f);
                 line.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
                 _lines[i].gameObject.SetActive(true);
             }

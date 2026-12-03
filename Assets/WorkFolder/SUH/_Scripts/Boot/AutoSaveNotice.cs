@@ -16,11 +16,13 @@ namespace WorkFolder.SUH._Scripts.Boot
 
         private void Awake() => _panel = GetComponent<PanelFader>();
 
-        public async UniTask Play(CancellationToken token)
+        public UniTask Play(CancellationToken token) => Play(showTime, token);
+
+        public async UniTask Play(float seconds, CancellationToken token)
         {
             await _panel.Show(token);
 
-            for (float time = 0f; time < showTime; time += Time.unscaledDeltaTime)
+            for (float time = 0f; time < seconds; time += Time.unscaledDeltaTime)
             {
                 icon.sprite = frames[(int)(time * frameRate) % frames.Length];
                 await UniTask.Yield(token);

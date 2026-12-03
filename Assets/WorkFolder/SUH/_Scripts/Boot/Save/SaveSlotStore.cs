@@ -52,6 +52,20 @@ namespace WorkFolder.SUH._Scripts.Boot.Save
             File.WriteAllText(SlotPath(index), JsonUtility.ToJson(slot, true));
         }
 
+        public void SaveProgress(int index, int stage, int unlocked, int gems, float playSeconds, int percent)
+        {
+            SaveSlotData slot = _slots[index];
+            slot.slotIndex = index;
+            slot.occupied = true;
+            slot.stage = stage;
+            slot.unlocked = unlocked;
+            slot.gems = gems;
+            slot.playSeconds = playSeconds;
+            slot.progressPercent = percent;
+            slot.savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            File.WriteAllText(SlotPath(index), JsonUtility.ToJson(slot, true));
+        }
+
         public void CopySlot(int from, int to)
         {
             SaveSlotData slot = JsonUtility.FromJson<SaveSlotData>(JsonUtility.ToJson(_slots[from]));

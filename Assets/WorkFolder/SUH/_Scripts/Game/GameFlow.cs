@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using WorkFolder.SUH._Scripts.Boot;
 using WorkFolder.SUH._Scripts.Boot.Interface;
+using WorkFolder.SUH._Scripts.Boot.Save;
 
 namespace WorkFolder.SUH._Scripts.Game
 {
@@ -18,6 +19,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float ChargeTime = 1f;
         private const float HintY = -1.85f;
         private const float RailReach = 11f;
+        private const float SaveTime = 1.4f;
 
         private static readonly Dictionary<string, string> SecretJump = new()
         {
@@ -52,6 +54,7 @@ namespace WorkFolder.SUH._Scripts.Game
         [SerializeField] private GameObject[] pong;
         [SerializeField] private GameObject[] paddles;
         [SerializeField] private StageSelect select;
+        [SerializeField] private AutoSaveNotice notice;
         [SerializeField] private RailFx rail;
         [SerializeField] private SpriteRenderer railBall;
         [SerializeField] private int debugLevel = -1;
@@ -59,23 +62,44 @@ namespace WorkFolder.SUH._Scripts.Game
         [SerializeField] private float fadeTime = .8f;
 
         private BootFontFallback _fonts;
+        private ISettingsStore _settings;
+        private ISaveSlotStore _saves;
+        private float _clock;
         private int _hits;
         private bool _reached;
         private bool _secret;
         private int _unlocked;
         private int _gems;
         private TMP_Text _label;
-        private InputAction _skip;
+        private InputAction _prev;
+        private InputAction _next;
+        private InputAction _click;
+        private int _jump;
+        private bool _busy;
+        private bool _charging;
+        private bool _fast;
 
         private void Awake()
         {
-            volumeController.Apply(ServiceLocator.Get<ISettingsStore>().Settings);
+            _settings = ServiceLocator.Get<ISettingsStore>() ?? new JsonSettingsStore();
+            _saves = ServiceLocator.Get<ISaveSlotStore>() ?? new SaveSlotStore();
+            _clock = Time.unscaledTime;
+            volumeController.Apply(_settings.Settings);
             _fonts = new BootFontFallback(primaryFont, canvas);
             _label = labelGroup.GetComponentInChildren<TMP_Text>();
-            _skip = new InputAction(binding: "<Keyboard>/n");
-            _skip.performed += _ => Reach(false);
-            _skip.Enable();
+            _prev = new InputAction(binding: "<Keyboard>/leftBracket");
+            _next = new InputAction(binding: "<Keyboard>/rightBracket");
+            _click = new InputAction(binding: "<Mouse>/leftButton");
+            _click.AddBinding("<Mouse>/rightButton");
+            _click.AddBinding("<Keyboard>/space");
+            _prev.performed += _ => Jump(-1);
+            _next.performed += _ => Jump(1);
+            _click.performed += _ => _fast = _charging;
+            _prev.Enable();
+            _next.Enable();
+            _click.Enable();
             level.Reached += Reach;
+            level.BodyBroken += burst.PlayBody;
         }
 
         private void Start() => Run().Forget();
@@ -83,7 +107,10 @@ namespace WorkFolder.SUH._Scripts.Game
         private void OnDestroy()
         {
             level.Reached -= Reach;
-            _skip.Dispose();
+            level.BodyBroken -= burst.PlayBody;
+            _prev.Dispose();
+            _next.Dispose();
+            _click.Dispose();
             _fonts.Dispose();
         }
 
@@ -92,8 +119,25 @@ namespace WorkFolder.SUH._Scripts.Game
             if (debugLevel >= 0)
             {
                 ball.Colorize();
+                ball.CanAim = true;
                 await Wait(.3f);
                 await EnterLevel(debugLevel);
+                await RunLevels();
+                return;
+            }
+
+            SaveSlotData slot = _saves.GetSlot(_settings.Settings.activeSlot);
+            if (slot.stage > 0)
+            {
+                _unlocked = slot.unlocked;
+                _gems = slot.gems;
+                ball.Colorize();
+                ball.CanAim = true;
+                foreach (GameObject part in pong)
+                    part.SetActive(false);
+
+                await Wait(blackTime);
+                await EnterByRail(slot.stage - 1);
                 await RunLevels();
                 return;
             }
@@ -124,9 +168,11 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private async UniTask PlayCharge()
         {
+            _charging = true;
+            _fast = false;
             ball.Freeze();
             Vector3 start = ball.transform.position;
-            for (float time = 0f; time < .4f; time += Time.deltaTime)
+            for (float time = 0f; time < .4f && !_fast; time += Time.deltaTime)
             {
                 ball.transform.position = Vector3.Lerp(start, Vector3.zero, time / .4f);
                 await UniTask.Yield(destroyCancellationToken);
@@ -170,6 +216,8 @@ namespace WorkFolder.SUH._Scripts.Game
             ball.Pulse = 0f;
             await Wait(.8f);
 
+            _charging = false;
+            _fast = false;
             await PlayHint();
         }
 
@@ -203,6 +251,7 @@ namespace WorkFolder.SUH._Scripts.Game
 
             mouseRing.SetActive(false);
             orb.gameObject.SetActive(false);
+            ball.CanAim = true;
             await FadeSprite(mouseHint, 1f, 0f, .3f);
         }
 
@@ -239,6 +288,7 @@ namespace WorkFolder.SUH._Scripts.Game
             labelGroup.alpha = 1f;
             await Wait(1f);
             ball.Colorize();
+            await Autosave(0);
             await EnterLevel(0);
         }
 
@@ -259,7 +309,19 @@ namespace WorkFolder.SUH._Scripts.Game
             while (true)
             {
                 _reached = false;
+                _busy = false;
+                _jump = 0;
                 await UniTask.WaitUntil(() => _reached, cancellationToken: destroyCancellationToken);
+                _busy = true;
+
+                if (_jump != 0)
+                {
+                    int jump = Mathf.Clamp(level.Index + _jump, 0, level.Count - 1);
+                    await LeaveLevel();
+                    _unlocked = Mathf.Max(_unlocked, jump);
+                    await EnterByRail(jump);
+                    continue;
+                }
 
                 int next = _secret && SecretJump.TryGetValue(level.Id, out string target)
                     ? level.IndexOf(target)
@@ -277,8 +339,20 @@ namespace WorkFolder.SUH._Scripts.Game
                     next = await select.Pick(_unlocked, next, _gems);
                 }
 
+                _unlocked = Mathf.Max(_unlocked, next);
+                await Autosave(next);
                 await EnterByRail(next);
             }
+        }
+
+        private async UniTask Autosave(int next)
+        {
+            int slot = _settings.Settings.activeSlot;
+            float played = _saves.GetSlot(slot).playSeconds + Time.unscaledTime - _clock;
+            _clock = Time.unscaledTime;
+            int percent = Mathf.RoundToInt(100f * _unlocked / Mathf.Max(level.Count - 1, 1));
+            _saves.SaveProgress(slot, next + 1, _unlocked, _gems, played, percent);
+            await notice.Play(SaveTime, destroyCancellationToken);
         }
 
         private async UniTask LeaveLevel()
@@ -326,6 +400,16 @@ namespace WorkFolder.SUH._Scripts.Game
             ball.Restart();
         }
 
+        private void Jump(int step)
+        {
+            int to = level.Index + step;
+            if (!Debug.isDebugBuild || _busy || !level.Active || to < 0 || to >= level.Count)
+                return;
+
+            _jump = step;
+            _reached = true;
+        }
+
         private void Reach(bool secret)
         {
             _secret = secret;
@@ -352,12 +436,15 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private static float Smooth(float rate) => rate * rate * (3f - 2f * rate);
 
-        private UniTask Wait(float seconds) =>
-            UniTask.Delay(TimeSpan.FromSeconds(seconds), cancellationToken: destroyCancellationToken);
+        private async UniTask Wait(float seconds)
+        {
+            for (float time = 0f; time < seconds && !_fast; time += Time.deltaTime)
+                await UniTask.Yield(destroyCancellationToken);
+        }
 
         private async UniTask Tween(float seconds, Action<float> apply)
         {
-            for (float time = 0f; time < seconds; time += Time.deltaTime)
+            for (float time = 0f; time < seconds && !_fast; time += Time.deltaTime)
             {
                 apply(time / seconds);
                 await UniTask.Yield(destroyCancellationToken);
