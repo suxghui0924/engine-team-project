@@ -86,7 +86,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float WallKickTime = .12f;
         private const float DashKickTime = .16f;
 
-        private static readonly string[] Order =
+        public static readonly string[] Order =
         {
             "1-1", "1-2", "1-3", "1-4", "1-5", "1-6",
             "2-1", "2-2", "2-3", "2-4", "2-5", "2-6", "2-7", "2-8",
@@ -195,7 +195,7 @@ namespace WorkFolder.SUH._Scripts.Game
         {
             _baseSize = view.orthographicSize;
             Bodies = new LevelBodies(marker, bodyFrames, this, lights);
-            Foes = new LevelFoes(marker, walkerFrames, guardFrames, sheets, this, lights);
+            Foes = new LevelFoes(marker, walkerFrames, guardFrames, sheets, this, lights, ball);
             Gimmicks = new LevelGimmicks(this, marker, sheets, blockSprite, fakeSprite, doorSprite, ringSprite, lights);
             Shots = new LevelShots(marker, shotSprite, this);
             _wallDust = new WallDust(marker, transform);

@@ -26,6 +26,8 @@ namespace WorkFolder.SUH._Scripts.Game
             public SpriteRenderer Render;
             public FoeFrames Frames;
             public Transform Tag;
+            public SpriteRenderer TagRender;
+            public float TagBlend;
             public Vector2 Home;
             public Vector2 Velocity;
             public Vector2 TagVelocity;
@@ -68,7 +70,9 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float GuardMul = 1.2f;
         private const float KnockMul = .9f;
         private const float KnockTime = .48f;
-        private const float TagGap = .11f;
+        private const float TagGap = .055f;
+        private const float TagBlendTime = .12f;
+        private const float TagBob = .035f;
         private const float TagTime = .55f;
         private const float TagGravity = 10f;
         private const float TagSpin = -240f;
@@ -78,6 +82,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float RespawnTime = 3f;
         private const float PatrolSpan = 3f * LevelMap.Tile;
         private static readonly Vector2 TagKick = new(.85f, 2.2f);
+        private static readonly Color TagIdle = new(.42f, .4f, .45f, .75f);
 
         private readonly List<Foe> _foes = new();
         private readonly SpriteRenderer _marker;
@@ -86,9 +91,11 @@ namespace WorkFolder.SUH._Scripts.Game
         private readonly FoeSheets _sheets;
         private readonly LevelRunner _level;
         private readonly LevelLight _lights;
+        private readonly PlayerBall _ball;
         private int _mounted = -1;
 
-        public LevelFoes(SpriteRenderer marker, Sprite[] walker, Sprite[] guard, FoeSheets sheets, LevelRunner level, LevelLight lights)
+        public LevelFoes(SpriteRenderer marker, Sprite[] walker, Sprite[] guard, FoeSheets sheets, LevelRunner level,
+            LevelLight lights, PlayerBall ball)
         {
             _marker = marker;
             _walker = walker;
@@ -96,6 +103,7 @@ namespace WorkFolder.SUH._Scripts.Game
             _sheets = sheets;
             _level = level;
             _lights = lights;
+            _ball = ball;
         }
 
         public void PlaceWalker(Vector2 pos, Vector2 limits)
@@ -312,6 +320,8 @@ namespace WorkFolder.SUH._Scripts.Game
 
         public void Step(float delta, Vector2 player, float radius, bool active)
         {
+            float aimRange = _ball.AimRange;
+            bool canAim = _ball.CanAim;
             foreach (Foe foe in _foes)
             {
                 if (foe.Respawn > 0f)
@@ -345,8 +355,8 @@ namespace WorkFolder.SUH._Scripts.Game
 
                 if (foe.TagLife > 0f)
                     FlyTag(foe, delta);
-                else if (foe.Tagged && (Claimable(foe) || foe.Mode == State.Claimed))
-                    PositionTag(foe);
+                else if (foe.Tagged)
+                    StepTag(foe, player, canAim, aimRange, delta);
 
                 if (foe.Mode == State.Gone)
                     continue;
@@ -391,9 +401,8 @@ namespace WorkFolder.SUH._Scripts.Game
             if (foe.Tagged)
             {
                 SpriteRenderer tag = Mark(_sheets.TagSprite);
-                tag.color = Color.white;
                 tag.sortingOrder = render.sortingOrder + 2;
-                tag.transform.localScale = Vector3.one;
+                foe.TagRender = tag;
                 foe.Tag = tag.transform;
             }
             _foes.Add(foe);
@@ -468,6 +477,7 @@ namespace WorkFolder.SUH._Scripts.Game
             foe.Render.gameObject.SetActive(true);
             if (foe.Tagged)
             {
+                foe.TagBlend = TagInRange(foe, _ball.transform.position, _ball.CanAim, _ball.AimRange) ? 1f : 0f;
                 PositionTag(foe);
                 foe.Tag.rotation = Quaternion.identity;
                 foe.Tag.gameObject.SetActive(true);
@@ -634,10 +644,29 @@ namespace WorkFolder.SUH._Scripts.Game
             }
         }
 
+        private static bool TagInRange(Foe foe, Vector2 player, bool canAim, float range) =>
+            canAim && ((Vector2)foe.Render.transform.position - player).sqrMagnitude <= range * range;
+
+        private static void StepTag(Foe foe, Vector2 player, bool canAim, float range, float delta)
+        {
+            bool claimable = Claimable(foe);
+            if (!claimable && foe.Mode != State.Claimed)
+                return;
+
+            float target = claimable && TagInRange(foe, player, canAim, range) ? 1f : 0f;
+            foe.TagBlend = Mathf.MoveTowards(foe.TagBlend, target, delta / TagBlendTime);
+            PositionTag(foe);
+        }
+
         private static void PositionTag(Foe foe)
         {
-            float bob = .06f * Mathf.Sin(Time.time * (2f * Mathf.PI / .8f));
-            float height = foe.Frames.Extents.y * LevelBodies.Size * foe.Size + TagGap + bob;
+            float wave = Mathf.Sin(Time.time * (2f * Mathf.PI / .8f));
+            float blend = Mathf.SmoothStep(0f, 1f, foe.TagBlend);
+            float scale = Mathf.Lerp(.85f, 1.05f + .05f * wave, blend);
+            float tagHalf = foe.TagRender.sprite.bounds.extents.y * scale;
+            float height = foe.Frames.Extents.y * LevelBodies.Size * foe.Size + TagGap + tagHalf + wave * TagBob;
+            foe.TagRender.color = Color.Lerp(TagIdle, Color.white, blend);
+            foe.Tag.localScale = Vector3.one * scale;
             foe.Tag.position = foe.Render.transform.position + Vector3.up * height;
         }
 

@@ -89,5 +89,12 @@ namespace WorkFolder.SUH._Scripts.Game
         public void SetVector(string name, Vector4 value) => _block.SetVector(name, value);
 
         public void SetColor(string name, Color value) => _block.SetColor(name, value);
+
+        public void Release()
+        {
+            _renderer.enabled = false;
+            Object.Destroy(_renderer.GetComponent<MeshFilter>().sharedMesh);
+            Object.Destroy(_renderer.gameObject);
+        }
     }
 }

@@ -48,8 +48,9 @@ namespace WorkFolder.SUH._Scripts.Game
         [SerializeField] private SpriteRenderer orb;
         [SerializeField] private GameObject mouseRing;
         [SerializeField] private Camera view;
-        [SerializeField] private Sprite shockSprite;
-        [SerializeField] private Sprite discSprite;
+        [SerializeField] private Shader awakenWorldShader;
+        [SerializeField] private Shader awakenParticleShader;
+        [SerializeField] private Shader awakenScreenShader;
         [SerializeField] private CanvasGroup titleGroup;
         [SerializeField] private CanvasGroup toastGroup;
         [SerializeField] private CanvasGroup labelGroup;
@@ -91,6 +92,7 @@ namespace WorkFolder.SUH._Scripts.Game
             volumeController.Apply(_settings.Settings);
             level.Shake = _settings.Settings.screenShakeEnabled;
             level.Invincible = _settings.Settings.invincible;
+            select.Bind(level);
             _fonts = new BootFontFallback(primaryFont, canvas);
             _label = labelGroup.GetComponentInChildren<TMP_Text>();
             _prev = new InputAction(binding: "<Keyboard>/leftBracket");
@@ -187,8 +189,9 @@ namespace WorkFolder.SUH._Scripts.Game
                 await UniTask.Yield(destroyCancellationToken);
             }
 
-            AwakenCut cut = new(ball, view, cover, blueCover, iris, burst, ringPaddle, orb, mouseHint,
-                mouseRing, pong, paddles, shockSprite, discSprite, destroyCancellationToken);
+            AwakenCut cut = new(ball, view, blueCover, iris, burst, ringPaddle, orb, mouseHint,
+                mouseRing, pong, paddles, awakenWorldShader, awakenParticleShader, awakenScreenShader,
+                _settings.Settings, destroyCancellationToken);
             _canSkip = true;
             _fast = false;
             try

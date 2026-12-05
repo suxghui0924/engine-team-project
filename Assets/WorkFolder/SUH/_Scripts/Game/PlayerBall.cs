@@ -51,6 +51,12 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float WallCooldown = .06f;
         private const float WallStop = .025f;
         private const float DashWallStop = .05f;
+        private const float KickWall = .12f;
+        private const float WallKickTime = .14f;
+        private const float KickDashWall = .22f;
+        private const float DashWallKickTime = .2f;
+        private const float KickTurn = .06f;
+        private const float TurnKickTime = .1f;
         private const float BlinkRate = 15f;
         private const float BlinkAlpha = .35f;
         private const int MaxDashCharge = 1;
@@ -78,6 +84,7 @@ namespace WorkFolder.SUH._Scripts.Game
         [SerializeField] private float aimSpeed = 1.9f;
 
         private readonly WallSquash _wallSquash = new();
+        private readonly BallJuice _juice = new();
         private InputAction _flip;
         private InputAction _charge;
         private InputAction _pointer;
@@ -125,7 +132,7 @@ namespace WorkFolder.SUH._Scripts.Game
 
         public bool CanAim { get; set; }
 
-        private float AimRange => BaseAimRange * (level.Active ? level.Bodies.Traits.Range : 1f);
+        internal float AimRange => BaseAimRange * (level.Active ? level.Bodies.Traits.Range : 1f);
 
         private void Awake()
         {
@@ -344,7 +351,14 @@ namespace WorkFolder.SUH._Scripts.Game
             if (!_flip.WasPressedThisFrame() || level.Bodies.MountedTurret || _heading.y == 0f && !traits.TurnsHorizontal)
                 return;
 
-            _heading = traits.Turn(_heading);
+            Vector2 from = _heading;
+            _heading = traits.Turn(from);
+            if (_heading != from)
+            {
+                _juice.Turn(from, _heading);
+                level.Kick(KickTurn, TurnKickTime);
+            }
+
             if (level.Active)
                 level.Gimmicks.Flip(transform.position);
         }
@@ -546,6 +560,7 @@ namespace WorkFolder.SUH._Scripts.Game
                 return;
 
             _wallSquash.Clear();
+            _juice.Clear();
             level.Bodies.Arrive();
             RefillDash();
             _heading = Diagonal(_dashDir);
@@ -579,9 +594,19 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private void UpdateBody()
         {
+            bool riding = level.Bodies.Riding;
+            PoseBody(riding);
+            if (level.Active && !riding && (_phase is Phase.Move or Phase.Aim))
+                _wallSquash.Apply(body);
+
+            _juice.Apply(body, !riding);
+        }
+
+        private void PoseBody(bool riding)
+        {
             float scale = bodyScale * Zoom;
             float lift = 0f;
-            if (level.Bodies.Riding)
+            if (riding)
                 lift = RidePose(ref scale);
             else if (_phase == Phase.Dash || _phase == Phase.Transfer)
                 lift = Mathf.Lerp(_takeoff, 0f, _timer / BallPose.StretchTime);
@@ -602,8 +627,6 @@ namespace WorkFolder.SUH._Scripts.Game
             float pop = Mathf.Lerp(PopScale, 1f, BallPose.EaseOut(1f - _pop / PopTime));
             body.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 2.2f) * Sway);
             body.localScale = Vector3.one * (scale * pulse * pop);
-            if (level.Active && !level.Bodies.Riding && (_phase is Phase.Move or Phase.Aim))
-                _wallSquash.Apply(body);
         }
 
         private float RidePose(ref float scale)
@@ -621,6 +644,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private void ResetBody()
         {
             _wallSquash.Clear();
+            _juice.Clear();
             _stretching = false;
             _pop = 0f;
             bodyRenderer.sprite = _ballSprite;
@@ -670,6 +694,8 @@ namespace WorkFolder.SUH._Scripts.Game
                 _wallSquash.Play(normal, dash);
 
             level.WallImpact(pos - normal * (BallHalf * level.Bodies.Traits.Size), normal, dash);
+            _juice.Hit(normal, heading, dash);
+            level.Kick(dash ? KickDashWall : KickWall, dash ? DashWallKickTime : WallKickTime);
             if (_stopUntil <= 0f)
                 HitStop(dash ? DashWallStop : WallStop);
         }

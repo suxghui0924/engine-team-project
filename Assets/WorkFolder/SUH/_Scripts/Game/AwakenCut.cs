@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using WorkFolder.SUH._Scripts.Boot.Save;
 using Object = UnityEngine.Object;
 
 namespace WorkFolder.SUH._Scripts.Game
@@ -57,7 +58,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float SmallZoom = 2f;
         private const float SpiritTime = 1f;
         private const float SpiritStart = -6f;
-        private const float SpiritEnd = -3.8f;
+        private const float SpiritEnd = -2.6f;
         private const float BobHeight = .12f;
         private const float BobRate = 4f;
         private const float HintLift = 0f;
@@ -74,11 +75,10 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float ChargedZoom = 3.2f;
         private const float ViewZoom = .8f;
         private const float WakeTime = .6f;
-        private const float WakeHold = .12f;
-        private const float FlashAlpha = .9f;
-        private const float FlashTime = .15f;
-        private const float ShockRadius = 8f;
-        private const float ShockTime = .35f;
+        private const float PeakTime = .25f;
+        private const float SlowScale = .2f;
+        private const float CompressedZoom = 2.05f;
+        private const float LaunchTime = WakeTime - PeakTime;
         private const float WakeShake = .25f;
         private const float ShakeTime = .35f;
         private const float ShakeX = 73f;
@@ -105,51 +105,44 @@ namespace WorkFolder.SUH._Scripts.Game
         };
 
         private readonly List<Guard> _guards = new(RingCount);
-        private readonly List<SpriteRenderer> _effects = new();
         private readonly PlayerBall _ball;
         private readonly Camera _view;
-        private readonly SpriteRenderer _cover;
         private readonly SpriteRenderer _blue;
         private readonly IrisMask _iris;
         private readonly BurstFx _burst;
         private readonly SpriteRenderer _ring;
-        private readonly SpriteRenderer _orb;
         private readonly SpriteRenderer _hint;
         private readonly GameObject _mouseRing;
-        private readonly Sprite _shockSprite;
-        private readonly Sprite _discSprite;
+        private readonly AwakenFx _fx;
+        private readonly bool _shake;
         private readonly CancellationToken _token;
         private readonly Part[] _parts;
         private readonly PaddleAI[] _brains;
         private readonly bool[] _brainEnabled;
         private readonly Vector3 _viewPos;
-        private readonly Vector3 _orbScale;
         private readonly float _viewSize;
         private readonly float _ballZoom;
         private bool _canSkip = true;
         private Func<bool> _skip;
 
-        public AwakenCut(PlayerBall ball, Camera view, SpriteRenderer cover, SpriteRenderer blue, IrisMask iris,
+        public AwakenCut(PlayerBall ball, Camera view, SpriteRenderer blue, IrisMask iris,
             BurstFx burst, SpriteRenderer ring, SpriteRenderer orb, SpriteRenderer hint, GameObject mouseRing,
-            GameObject[] walls, GameObject[] paddles, Sprite shockSprite, Sprite discSprite, CancellationToken token)
+            GameObject[] walls, GameObject[] paddles, Shader worldShader, Shader particleShader,
+            Shader screenShader, SettingsData settings, CancellationToken token)
         {
             _ball = ball;
             _view = view;
-            _cover = cover;
             _blue = blue;
             _iris = iris;
             _burst = burst;
             _ring = ring;
-            _orb = orb;
             _hint = hint;
             _mouseRing = mouseRing;
-            _shockSprite = shockSprite;
-            _discSprite = discSprite;
+            _shake = settings.screenShakeEnabled;
             _token = token;
             _viewPos = view.transform.position;
             _viewSize = view.orthographicSize;
             _ballZoom = ball.Zoom;
-            _orbScale = orb.transform.localScale;
             _parts = new Part[walls.Length + paddles.Length];
             _brains = new PaddleAI[paddles.Length];
             _brainEnabled = new bool[paddles.Length];
@@ -163,17 +156,19 @@ namespace WorkFolder.SUH._Scripts.Game
                 _brains[i] = paddles[i].GetComponent<PaddleAI>();
                 _brainEnabled[i] = _brains[i].enabled;
             }
+
+            _fx = new(view, orb, blue.color, worldShader, particleShader, screenShader, settings.bloomEnabled);
         }
 
         public async UniTask Play(Transform diamond, Func<bool> skip, System.Action endSkip)
         {
             _skip = skip;
-            foreach (PaddleAI brain in _brains)
-                brain.enabled = false;
-
             bool finished = false;
             try
             {
+                foreach (PaddleAI brain in _brains)
+                    brain.enabled = false;
+
                 await Alarm(diamond);
                 await Surround();
                 if (_skip())
@@ -293,7 +288,6 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private async UniTask ShowSpirit()
         {
-            _orb.gameObject.SetActive(true);
             _hint.gameObject.SetActive(true);
             _mouseRing.SetActive(false);
             await Tween(SpiritTime, time =>
@@ -301,9 +295,8 @@ namespace WorkFolder.SUH._Scripts.Game
                 float rise = Smooth(time / SpiritTime);
                 Vector3 home = SpiritHome(time);
                 home.y += Mathf.Lerp(SpiritStart - SpiritEnd, 0f, rise);
-                _orb.transform.position = home;
+                _fx.ShowSpirit(home, rise);
                 _hint.transform.position = HintPos(home);
-                Alpha(_orb, rise);
                 Alpha(_hint, Mathf.InverseLerp(HintFadeStart, HintFadeEnd, rise));
             });
         }
@@ -334,22 +327,23 @@ namespace WorkFolder.SUH._Scripts.Game
             }
 
             PullSpirit(1f, time);
-            _orb.gameObject.SetActive(false);
             _hint.gameObject.SetActive(false);
         }
 
         private void PullSpirit(float pull, float time)
         {
             Vector3 home = SpiritHome(time);
-            _orb.transform.position = Vector3.Lerp(home, _ball.transform.position, pull);
-            _orb.transform.localScale = _orbScale * Mathf.Lerp(1f, SpiritShrink, pull);
+            Vector3 center = _ball.transform.position;
+            Vector3 spirit = Vector3.Lerp(home, center, pull);
             _hint.transform.position = HintPos(home);
-            Alpha(_orb, 1f - Smooth(Mathf.InverseLerp(SpiritFade, 1f, pull)));
+            float scale = Mathf.Lerp(1f, SpiritShrink, pull);
+            float fade = 1f - Smooth(Mathf.InverseLerp(SpiritFade, 1f, pull));
+            _view.orthographicSize = _viewSize - ViewZoom * pull;
+            _fx.Absorb(spirit, center, scale, fade, pull);
             _ball.SetBlue(pull);
             _ball.SetZoom(Mathf.Lerp(SmallZoom, ChargedZoom, pull));
             _ball.Sway = BallSway * (1f - pull);
             _ball.Pulse = BallPulse * (1f - pull);
-            _view.orthographicSize = _viewSize - ViewZoom * pull;
 
             float gap = GateTravel * Smooth(pull / GateTime);
             for (int i = 0; i < _guards.Count; i++)
@@ -362,17 +356,18 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private async UniTask Awaken()
         {
-            SpriteRenderer flash = Effect(_cover, _cover.sprite, _cover.sortingOrder + 1);
-            flash.color = new(1f, 1f, 1f, FlashAlpha);
-            flash.gameObject.SetActive(true);
-            await Hold(WakeHold);
-
             Vector3 center = _ball.transform.position;
-            SpriteRenderer shock = Effect(_orb, _shockSprite, _orb.sortingOrder + 1);
-            shock.transform.position = center;
-            shock.gameObject.SetActive(true);
+            Time.timeScale = SlowScale;
+            await Tween(PeakTime, time =>
+            {
+                float charge = Smooth(time / PeakTime);
+                _ball.SetZoom(Mathf.Lerp(ChargedZoom, CompressedZoom, charge));
+                _fx.Peak(center, charge);
+            }, unscaled: true);
+            Time.timeScale = 1f;
+
             _burst.gameObject.SetActive(true);
-            _burst.Play(center);
+            _fx.Burst(center);
 
             for (int i = 0; i < _guards.Count; i++)
             {
@@ -383,44 +378,35 @@ namespace WorkFolder.SUH._Scripts.Game
                 guard.Spin = (i & 1) == 0 ? GuardSpin : -GuardSpin;
             }
 
-            await Tween(WakeTime - WakeHold, time =>
+            await Tween(LaunchTime, time =>
             {
-                Alpha(flash, FlashAlpha * (1f - Mathf.Clamp01(time / FlashTime)));
-                float wave = Mathf.Clamp01(time / ShockTime);
-                Size(shock, ShockRadius * wave);
-                Alpha(shock, 1f - wave);
+                _fx.Wake(center, time);
                 LaunchGuards(time);
                 Offset(Shake(time) * (WakeShake * (1f - Mathf.Clamp01(time / ShakeTime))));
 
                 float zoom = time <= PunchTime
-                    ? Mathf.Lerp(ChargedZoom, PunchZoom, Smooth(time / PunchTime))
-                    : Mathf.LerpUnclamped(PunchZoom, RestZoom, Back(Mathf.InverseLerp(PunchTime, WakeTime - WakeHold, time)));
+                    ? Mathf.Lerp(CompressedZoom, PunchZoom, Smooth(time / PunchTime))
+                    : Mathf.LerpUnclamped(PunchZoom, RestZoom, Back(Mathf.InverseLerp(PunchTime, LaunchTime, time)));
                 _ball.SetZoom(zoom);
             });
 
-            flash.gameObject.SetActive(false);
-            shock.gameObject.SetActive(false);
         }
 
         private async UniTask Exile()
         {
-            SpriteRenderer disk = Effect(_orb, _discSprite, _cover.sortingOrder - 1);
-            disk.transform.position = _ball.transform.position;
-            disk.color = new(_blue.color.r, _blue.color.g, _blue.color.b, 1f);
+            Vector3 center = _ball.transform.position;
             await Tween(ExileTime, time =>
             {
-                LaunchGuards(time + WakeTime - WakeHold);
+                LaunchGuards(time + LaunchTime);
                 float radius = FrameRadius();
                 for (int i = 0; i < _parts.Length; i++)
                     ThrowPart(_parts[i], i, time, radius);
 
                 float rate = Mathf.InverseLerp(ExileTime - DiskTime, ExileTime, time);
-                disk.gameObject.SetActive(rate > 0f);
-                Size(disk, radius * DiskPad * rate * rate);
+                _fx.Exile(center, time + LaunchTime, radius * DiskPad * rate * rate, rate);
             });
 
             Alpha(_blue, 1f);
-            disk.gameObject.SetActive(false);
             _ball.SetVisible(false);
             _ball.CanAim = true;
             _iris.gameObject.SetActive(false);
@@ -466,11 +452,10 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private void Restore(bool finished)
         {
+            Time.timeScale = 1f;
+            _fx.Dispose();
             foreach (Guard guard in _guards)
                 Remove(guard.Render);
-
-            foreach (SpriteRenderer effect in _effects)
-                Remove(effect);
 
             foreach (Part part in _parts)
             {
@@ -487,13 +472,16 @@ namespace WorkFolder.SUH._Scripts.Game
             _view.orthographicSize = _viewSize;
             _burst.gameObject.SetActive(true);
             _iris.gameObject.SetActive(false);
-            _orb.gameObject.SetActive(false);
-            _orb.transform.localScale = _orbScale;
             _hint.gameObject.SetActive(false);
             _mouseRing.SetActive(false);
             _ball.ShowCharge(false);
             _ball.Sway = 0f;
             _ball.Pulse = 0f;
+            if (!finished)
+            {
+                _ball.SetBlue(0f);
+                _ball.SetZoom(_ballZoom);
+            }
         }
 
         private static Part Capture(GameObject part, bool wall)
@@ -506,17 +494,6 @@ namespace WorkFolder.SUH._Scripts.Game
                 Dir = dir, Reach = render.bounds.extents.magnitude, Active = part.activeSelf };
         }
 
-        private SpriteRenderer Effect(SpriteRenderer source, Sprite sprite, int order)
-        {
-            SpriteRenderer effect = Object.Instantiate(source);
-            effect.gameObject.SetActive(false);
-            effect.sprite = sprite;
-            effect.sortingOrder = order;
-            effect.color = Color.white;
-            _effects.Add(effect);
-            return effect;
-        }
-
         private float EntryDist(Vector2 dir)
         {
             float width = _viewSize * _view.aspect + ScreenPad;
@@ -527,7 +504,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private float FrameRadius() => new Vector2(
             _viewSize * _view.aspect + Mathf.Abs(_viewPos.x), _viewSize + Mathf.Abs(_viewPos.y)).magnitude;
 
-        private void Offset(Vector2 shake) => _view.transform.position = _viewPos + (Vector3)shake;
+        private void Offset(Vector2 shake) => _view.transform.position = _viewPos + (_shake ? (Vector3)shake : Vector3.zero);
 
         private static Vector2 Direction(float angle)
         {
@@ -559,9 +536,6 @@ namespace WorkFolder.SUH._Scripts.Game
             render.color = tint;
         }
 
-        private static void Size(SpriteRenderer render, float radius) =>
-            render.transform.localScale = Vector3.one * (2f * radius / render.sprite.bounds.size.x);
-
         private static void Remove(SpriteRenderer render)
         {
             render.gameObject.SetActive(false);
@@ -587,9 +561,9 @@ namespace WorkFolder.SUH._Scripts.Game
                 await UniTask.Yield(_token, cancelImmediately: true);
         }
 
-        private async UniTask Tween(float seconds, Action<float> frame)
+        private async UniTask Tween(float seconds, Action<float> frame, bool unscaled = false)
         {
-            for (float time = 0f; time < seconds && !(_canSkip && _skip()); time += Time.deltaTime)
+            for (float time = 0f; time < seconds && !(_canSkip && _skip()); time += unscaled ? Time.unscaledDeltaTime : Time.deltaTime)
             {
                 frame(time);
                 await UniTask.Yield(_token, cancelImmediately: true);
