@@ -18,6 +18,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float Radius = LevelFoes.WalkerReach * .6f;
         private readonly List<Wisp> _wisps = new();
         private readonly LevelRunner _level;
+        private readonly LevelLight _lights;
         private readonly SpriteRenderer _marker;
         private readonly Sprite[] _sheet;
         private readonly Vector2 _home;
@@ -25,9 +26,10 @@ namespace WorkFolder.SUH._Scripts.Game
         private readonly int _max;
         private float _timer;
 
-        public WispHive(LevelRunner level, SpriteRenderer marker, Sprite[] sheet, Vector2 home, float interval, int max)
+        public WispHive(LevelRunner level, SpriteRenderer marker, Sprite[] sheet, Vector2 home, float interval, int max, LevelLight lights)
         {
             _level = level;
+            _lights = lights;
             _marker = marker;
             _sheet = sheet;
             _home = home;
@@ -59,6 +61,7 @@ namespace WorkFolder.SUH._Scripts.Game
             render.gameObject.SetActive(true);
             FoeFrames frames = new(render, _sheet, _home);
             frames.Reset(true);
+            _lights.Cast(render);
             _wisps.Add(new Wisp { Render = render, Frames = frames, Angle = Bearing(player - _home), Life = 6f });
             _timer = _interval;
         }
@@ -114,9 +117,10 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private void Remove(int index)
         {
-            GameObject wisp = _wisps[index].Render.gameObject;
-            wisp.SetActive(false);
-            Object.Destroy(wisp);
+            SpriteRenderer render = _wisps[index].Render;
+            render.gameObject.SetActive(false);
+            _lights.Cast(render, false);
+            Object.Destroy(render.gameObject);
             _wisps.RemoveAt(index);
         }
 

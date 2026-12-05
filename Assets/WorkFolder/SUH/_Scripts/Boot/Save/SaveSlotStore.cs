@@ -102,7 +102,17 @@ namespace WorkFolder.SUH._Scripts.Boot.Save
             if (!File.Exists(path))
                 return new SaveSlotData { slotIndex = index };
 
-            SaveSlotData loaded = JsonUtility.FromJson<SaveSlotData>(File.ReadAllText(path));
+            SaveSlotData loaded = new();
+            try
+            {
+                JsonUtility.FromJsonOverwrite(File.ReadAllText(path), loaded);
+            }
+            catch (ArgumentException)
+            {
+                Debug.LogWarning("세이브 손상");
+                loaded = new SaveSlotData();
+            }
+
             loaded.slotIndex = index;
             return loaded;
         }
@@ -112,7 +122,16 @@ namespace WorkFolder.SUH._Scripts.Boot.Save
             string path = Path.Combine(_basePath, AchievementsFileName);
             if (File.Exists(path))
             {
-                AchievementCollection loaded = JsonUtility.FromJson<AchievementCollection>(File.ReadAllText(path));
+                AchievementCollection loaded = new();
+                try
+                {
+                    JsonUtility.FromJsonOverwrite(File.ReadAllText(path), loaded);
+                }
+                catch (ArgumentException)
+                {
+                    Debug.LogWarning("업적 손상");
+                }
+
                 if (loaded.records.Length > 0)
                     return loaded;
             }

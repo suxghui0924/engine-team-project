@@ -103,6 +103,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private static readonly Color CheckColor = new(.16f, .92f, .92f, 1f);
 
         [SerializeField] private SpriteRenderer map;
+        [SerializeField] private LevelLight lights;
         [SerializeField] private SpriteRenderer marker;
         [SerializeField] private Sprite ringSprite;
         [SerializeField] private Sprite gemSprite;
@@ -149,8 +150,13 @@ namespace WorkFolder.SUH._Scripts.Game
 
         public event System.Action<bool> Reached;
         public event System.Action<Vector2> BodyBroken;
+        public event System.Action<Vector2> Died;
 
         public bool Active { get; private set; }
+
+        public bool Shake { get; set; } = true;
+
+        public bool Invincible { get; set; }
 
         internal LevelBodies Bodies { get; private set; }
 
@@ -171,11 +177,10 @@ namespace WorkFolder.SUH._Scripts.Game
         public int Gems { get; private set; }
 
         public Vector2 Spawn => _respawn;
-
         public Vector2 Focus => (Vector2)view.transform.position - _kickOffset;
-
         internal Vector2 KickOffset => _kickOffset;
-
+        internal float BodyReach => BallReach * Bodies.Traits.Size;
+        internal float WallReach => Half * Bodies.Traits.Size;
         public Vector2 ExitPos { get; private set; }
 
         public Vector2 SpawnDir { get; private set; }
@@ -189,9 +194,9 @@ namespace WorkFolder.SUH._Scripts.Game
         private void Awake()
         {
             _baseSize = view.orthographicSize;
-            Bodies = new LevelBodies(marker, bodyFrames, this);
-            Foes = new LevelFoes(marker, walkerFrames, guardFrames, sheets, this);
-            Gimmicks = new LevelGimmicks(this, marker, sheets, blockSprite, doorSprite, ringSprite);
+            Bodies = new LevelBodies(marker, bodyFrames, this, lights);
+            Foes = new LevelFoes(marker, walkerFrames, guardFrames, sheets, this, lights);
+            Gimmicks = new LevelGimmicks(this, marker, sheets, blockSprite, fakeSprite, doorSprite, ringSprite, lights);
             Shots = new LevelShots(marker, shotSprite, this);
             _wallDust = new WallDust(marker, transform);
             _pointer = Instantiate(marker, transform);
@@ -212,20 +217,21 @@ namespace WorkFolder.SUH._Scripts.Game
 
             Vector2 pos = ball.transform.position;
             Bodies.Step(Time.deltaTime, pos);
-            Foes.Step(Time.deltaTime, pos, BallReach, ball.Active);
+            Foes.Step(Time.deltaTime, pos, BodyReach, ball.Active);
             Bodies.CarryBat(ball, Time.deltaTime);
             pos = ball.transform.position;
-            Gimmicks.Step(Time.deltaTime);
+            bool laserHit = Gimmicks.Traps.Lethal(pos, BodyReach);
+            Gimmicks.Step(Time.deltaTime, pos, WallReach);
             if (ball.Active)
             {
                 Gimmicks.MoveBall(ball, ref pos);
                 ball.transform.position = pos;
             }
-            bool shotHit = Shots.Step(Time.deltaTime, pos, BallReach, ball.Active && !ball.HazardSafe);
+            bool shotHit = Shots.Step(Time.deltaTime, pos, BodyReach, ball.Active && !ball.HazardSafe);
             if (!ball.Active)
                 return;
 
-            if (!ball.HazardSafe && (shotHit || _map.Hazard(TileX(pos.x), TileY(pos.y)) || Sawed(pos) || Foes.Touch(pos, BallReach)))
+            if (!Invincible && !ball.HazardSafe && (shotHit || laserHit || _map.Hazard(TileX(pos.x), TileY(pos.y)) || Sawed(pos) || Foes.Touch(pos, BodyReach)))
             {
                 if (Bodies.BreakRider(pos))
                 {
@@ -233,6 +239,7 @@ namespace WorkFolder.SUH._Scripts.Game
                     return;
                 }
 
+                Died?.Invoke(pos);
                 ResetKeys();
                 ball.Respawn(_respawn);
                 return;
@@ -327,6 +334,7 @@ namespace WorkFolder.SUH._Scripts.Game
             foreach (Slab slab in _map.Doors)
                 PlaceWall(slab, doorSprite, true);
             Ground = new LevelGround(_map, _origin, _walls, Gimmicks);
+            Gimmicks.Traps.Bind(_map, _origin, map.sortingOrder);
             foreach (LevelSpawn spawn in _map.Extras)
                 Gimmicks.Place(spawn);
             foreach (LevelSpawn spawn in _map.Extras)
@@ -349,11 +357,11 @@ namespace WorkFolder.SUH._Scripts.Game
                 PlaceRoam(roamer);
             foreach (Vector2 point in _map.Keys)
                 PlaceKey(point);
-
+            lights.Build(_map, _origin, Id);
             Vector3 cam = view.transform.position;
             view.transform.position = new(_respawn.x, _respawn.y, cam.z);
             view.orthographicSize = _baseSize;
-            ExitPos = World(_map.Exits[0]);
+            ExitPos = World(_map.Exits.Count > 0 ? _map.Exits[0] : _map.Secrets[0]);
             ChainEnd = ExitPos;
 
             for (int i = 0; i < _map.Rails.Count && i < chains.Length; i++)
@@ -414,15 +422,15 @@ namespace WorkFolder.SUH._Scripts.Game
             return false;
         }
 
-        public bool Strike(Vector2 center, bool dash)
+        internal bool Strike(Vector2 center, bool dash, Vector2 heading, Vector2 from)
         {
-            if (TileBlocked(center) || Gimmicks.Blocked(center, Half))
+            if (TileBlocked(center, WallReach) || Gimmicks.Blocked(center, WallReach, heading, from))
                 return true;
 
             bool hit = false;
             foreach (Wall wall in _walls)
             {
-                if (!wall.Live || !Touch(wall, center))
+                if (!wall.Live || !Touch(wall, center, WallReach))
                     continue;
 
                 if (wall.Door || (wall.Need && !dash))
@@ -522,6 +530,9 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private Vector2 ShakeOffset()
         {
+            if (!Shake)
+                return Vector2.zero;
+
             Vector2 wall = WallOffset();
             float left = _kickUntil - Time.unscaledTime;
             if (left <= 0f)
@@ -557,6 +568,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private void Unload()
         {
             Active = false;
+            lights.Clear();
             ClearKick();
             _wallDust.Clear();
             foreach (RailFx rail in chains)
@@ -767,6 +779,7 @@ namespace WorkFolder.SUH._Scripts.Game
             mark.transform.position = World(new Vector2(saw.x, saw.y));
             mark.transform.localScale = Vector3.one * (saw.z * 2f * LevelMap.Tile / GearUnit);
             mark.gameObject.SetActive(true);
+            lights.Cast(mark);
             _spikes.Add(mark.gameObject);
             Ground.AddGear(mark.transform, saw.z * LevelMap.Tile);
         }
@@ -790,6 +803,7 @@ namespace WorkFolder.SUH._Scripts.Game
             }
 
             mark.gameObject.SetActive(true);
+            lights.Cast(mark);
             _walls.Add(new Wall { Mark = mark.transform, Pos = mark.transform.position, Half = size * .5f, Hp = slab.Hp, Need = slab.Dash, Door = door, Fake = slab.Fake });
         }
 
@@ -887,6 +901,7 @@ namespace WorkFolder.SUH._Scripts.Game
             mark.transform.localScale = Vector3.one * (roamer.Radius * 2f * LevelMap.Tile / GearUnit);
             mark.transform.position = At(roam, roam.Dist);
             mark.gameObject.SetActive(true);
+            lights.Cast(mark);
             roam.Mark = mark.transform;
             _roams.Add(roam);
         }
@@ -942,12 +957,12 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private bool Sawed(Vector2 pos)
         {
-            if (Ground.Sawed(pos, BallReach))
+            if (Ground.Sawed(pos, BodyReach) || Gimmicks.Traps.Lethal(pos, BodyReach))
                 return true;
 
             foreach (Roam roam in _roams)
             {
-                float reach = roam.Reach + BallReach;
+                float reach = roam.Reach + BodyReach;
                 if (((Vector2)roam.Mark.position - pos).sqrMagnitude < reach * reach)
                     return true;
             }

@@ -74,6 +74,8 @@ namespace WorkFolder.SUH._Scripts.Boot
             noButton.onClick.AddListener(CloseModal);
         }
 
+        private void OnDestroy() => Keyboard.current.onTextInput -= HandleChar;
+
         public void Begin()
         {
             modal.SetActive(false);

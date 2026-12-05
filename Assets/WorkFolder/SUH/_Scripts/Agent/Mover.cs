@@ -6,8 +6,7 @@ namespace WorkFolder.SUH._Scripts.Agent
 {
     public sealed class Mover : MonoModule, IMover, IAfterInitModule
     {
-        [Header("Hollow Knight Movement")]
-        [SerializeField] private float _moveSpeed = 8.3f; // Hollow Knight RUN_SPEED default
+        [SerializeField] private float _moveSpeed = 8.3f;
 
         private Rigidbody2D _rigidbody;
 
@@ -26,7 +25,7 @@ namespace WorkFolder.SUH._Scripts.Agent
         public void MoveRigidbody(float direction)
         {
             Vector2 velocity = _rigidbody.linearVelocity;
-            // Snap direction (-1, 0, 1) like Hollow Knight's FilterInput to eliminate analog sluggishness
+            // 아날로그 입력도 -1, 0, 1 로 잘라 바로 최고 속도로 움직인다
             float targetDir = Mathf.Abs(direction) > 0.2f ? Mathf.Sign(direction) : 0f;
             velocity.x = targetDir * _moveSpeed;
             _rigidbody.linearVelocity = velocity;

@@ -20,7 +20,7 @@ namespace WorkFolder.SUH._Scripts.Boot
                 _lines[entry.key] = entry.lines;
         }
 
-        public string Get(string key) => _lines[key][(int)Current];
+        public string Get(string key) => _lines.TryGetValue(key, out string[] lines) ? lines[(int)Current] : key;
 
         public void SetLanguage(Language language)
         {

@@ -23,12 +23,13 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float PaddleHalfH = .6f;
         private const float PaddleReach = .6f;
         private const float SideX = 9.5f;
-        private const float AimRange = 4.5f;
+        private const float BaseAimRange = 4.5f;
         private const float AssistRadius = 1.1f;
         private const float AssistKeep = 1.6f;
         private const float AssistAngle = 12f;
         private const float DashMul = 3f;
         private const float TransferMul = 1.25f;
+        private const float TransferLimit = 2f;
         private const float EjectTime = 1f;
         private const float DashMin = .2f;
         private const float DashMax = .7f;
@@ -95,6 +96,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private float _blue;
         private float _safeUntil;
         private float _stopUntil;
+        private float _resumeScale = 1f;
         private float _wallFxUntil;
         private float _landAt;
         private float _takeoff;
@@ -122,6 +124,8 @@ namespace WorkFolder.SUH._Scripts.Game
         public float Pulse { get; set; }
 
         public bool CanAim { get; set; }
+
+        private float AimRange => BaseAimRange * (level.Active ? level.Bodies.Traits.Range : 1f);
 
         private void Awake()
         {
@@ -275,7 +279,7 @@ namespace WorkFolder.SUH._Scripts.Game
         {
             _locked = false;
             _dashDir = dir;
-            _head = (Vector2)transform.position + dir * AimRange;
+            _head = (Vector2)transform.position + dir * BaseAimRange;
             guide.Hide();
             Launch();
             _timer = BallPose.StretchTime;
@@ -312,6 +316,9 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private void HitStop(float time)
         {
+            if (_stopUntil <= 0f)
+                _resumeScale = Time.timeScale;
+
             _stopUntil = Time.unscaledTime + time;
             Time.timeScale = 0f;
         }
@@ -322,7 +329,7 @@ namespace WorkFolder.SUH._Scripts.Game
                 return;
 
             _stopUntil = 0f;
-            Time.timeScale = 1f;
+            Time.timeScale = _resumeScale;
         }
 
         private void Begin()
@@ -333,10 +340,11 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private void Flip()
         {
-            if (!_flip.WasPressedThisFrame() || level.Bodies.MountedTurret || _heading.y == 0f)
+            FoeTraits traits = level.Bodies.Traits;
+            if (!_flip.WasPressedThisFrame() || level.Bodies.MountedTurret || _heading.y == 0f && !traits.TurnsHorizontal)
                 return;
 
-            _heading.y = -_heading.y;
+            _heading = traits.Turn(_heading);
             if (level.Active)
                 level.Gimmicks.Flip(transform.position);
         }
@@ -519,15 +527,21 @@ namespace WorkFolder.SUH._Scripts.Game
             if (level.Bodies.ChasingBat)
                 _head = level.Bodies.TargetPos;
             Vector2 pos = transform.position;
-            float travel = speed * DashMul * TransferMul * delta;
-            while (travel > 0f && (pos - _head).sqrMagnitude > 0f)
+            while (delta > 0f && (pos - _head).sqrMagnitude > 0f)
             {
-                float step = Mathf.Min(.12f, travel);
-                pos = Vector2.MoveTowards(pos, _head, step);
+                float rate = speed * DashMul * TransferMul * level.Gimmicks.Traps.SpeedAt(pos);
+                float step = Mathf.Min(delta, .12f / rate);
+                pos = Vector2.MoveTowards(pos, _head, rate * step);
                 level.Gimmicks.MoveBall(this, ref pos);
-                travel -= step;
+                delta -= step;
             }
             transform.position = pos;
+            if (_timer > TransferLimit)
+            {
+                level.CancelClaim();
+                return;
+            }
+
             if ((pos - _head).sqrMagnitude > 0f)
                 return;
 
@@ -596,7 +610,9 @@ namespace WorkFolder.SUH._Scripts.Game
         {
             float crouch = _phase == Phase.Throw && !level.Bodies.MountedTurret ? _timer / ThrowTime : 0f;
             float height = level.Bodies.FollowRider(transform.position, Zoom, bodyRenderer.enabled, crouch, Heading.x);
-            return BallPose.Land(Time.time - _landAt, height, _ballSprite.bounds.extents.y * bodyScale, Zoom, crouch, ref scale);
+            float size = level.Bodies.Traits.Size;
+            scale *= size;
+            return BallPose.Land(Time.time - _landAt, height, _ballSprite.bounds.extents.y * bodyScale, Zoom * size, crouch, ref scale);
         }
 
         private bool StretchBody(float scale) =>
@@ -653,7 +669,7 @@ namespace WorkFolder.SUH._Scripts.Game
             else
                 _wallSquash.Play(normal, dash);
 
-            level.WallImpact(pos - normal * BallHalf, normal, dash);
+            level.WallImpact(pos - normal * (BallHalf * level.Bodies.Traits.Size), normal, dash);
             if (_stopUntil <= 0f)
                 HitStop(dash ? DashWallStop : WallStop);
         }
@@ -661,34 +677,44 @@ namespace WorkFolder.SUH._Scripts.Game
         private void StepLevel(float moveSpeed, float delta)
         {
             Vector2 pos = transform.position;
-            float distance = moveSpeed * delta;
-            int count = Mathf.CeilToInt(distance / .12f);
-            float each = distance / Mathf.Max(count, 1);
-
-            for (int i = 0; i < count; i++)
+            FoeTraits traits = level.Bodies.Traits;
+            LevelTraps traps = level.Gimmicks.Traps;
+            while (delta > 0f)
             {
+                float rate = moveSpeed * traits.Speed * traps.SpeedAt(pos);
+                if (rate <= 0f)
+                    break;
+
+                float step = Mathf.Min(delta, .12f / rate);
+                delta -= step;
+                float each = rate * step;
                 Vector2 heading = _heading;
                 Vector2 side = new(pos.x + _heading.x * each, pos.y);
-                bool hitSide = level.Strike(side, _phase == Phase.Dash);
+                bool hitSide = _heading.x != 0f && level.Strike(side, _phase == Phase.Dash, heading, pos);
                 if (hitSide)
                     _heading.x = -_heading.x;
                 else
                     pos = side;
 
                 Vector2 rise = new(pos.x, pos.y + _heading.y * each);
-                bool hitRise = level.Strike(rise, _phase == Phase.Dash);
+                bool hitRise = _heading.y != 0f && level.Strike(rise, _phase == Phase.Dash, _heading, pos);
                 if (hitRise)
                     _heading.y = -_heading.y;
                 else
                     pos = rise;
 
+                if (hitSide)
+                    traps.Bounce(side, level.WallReach);
+                if (hitRise)
+                    traps.Bounce(rise, level.WallReach);
                 if (hitSide || hitRise)
                 {
+                    traits.Bounce();
                     WallBounce();
                     WallImpact(pos, heading, hitSide, hitRise);
                 }
 
-                if (level.Gimmicks.MoveBall(this, ref pos))
+                if (level.Gimmicks.MoveBall(this, ref pos) || !HazardSafe && !level.Invincible && traps.Lethal(pos, level.BodyReach))
                     break;
             }
 

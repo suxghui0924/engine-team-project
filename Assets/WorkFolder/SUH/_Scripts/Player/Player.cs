@@ -18,67 +18,44 @@ namespace WorkFolder.SUH._Scripts.Player
         SoulState,
         DeadState
     }
-    
+
     public sealed class Player : Agent.Agent, ICameraState, IControllableBody, IDamageable
     {
-        [field: SerializeField] public CurrentState CurrentState { get; private set; }
-        
         [SerializeField] private InputSO _playerInput;
 
-        public IHealth Health { get; private set; }
-        
-        public float VerticalVelocity => Movement.Velocity.y;
-        public bool IsStable => CheckGrounded();
-        public bool IsFacingRight => Renderer.IsFacingRight;
-        public InputSO Input => _playerInput;
-        public bool HasExternalController { get; set; }
-        public Transform CameraTarget { get; private set; }
+        [Header("Move")]
+        [SerializeField] private float _moveSpeed = 8.3f;
+        [SerializeField] private float _inputDeadZone = .2f;
 
-        void IControllableBody.SetMove(Vector2 direction) => SetMove(
-            Mathf.Abs(direction.x) > _inputDeadZone ? Mathf.Sign(direction.x) : 0f);
-        public void PressJump() => SetJump();
-        public void PressDash() => SetDash();
-        public void PressAttack() { } // Player attack module is not connected yet.
-        public void OnControlGained() => OnPossessionSucceeded();
-        public void OnControlLost()
-        {
-            SetMove(0f);
-            Dash.CancelDash();
-            Jumper.CancelJump();
-            Movement.StopImplement();
-            _apexHangRemaining = 0f;
-        }
-
-        [Header("Movement & Jump")]
-        [SerializeField, Min(0f)] private float _moveSpeed = 8.3f;
-        [SerializeField, Range(0f, .9f)] private float _inputDeadZone = .2f;
-        [SerializeField, Min(0f)] private float _jumpSpeed = 10.5f;
-        [SerializeField, Min(0f)] private float _doubleJumpSpeed = 9f;
-        [SerializeField, Range(0f, 1f)] private float _jumpCutRate = .5f;
-        [SerializeField, Min(0f)] private float _jumpBufferTime = .12f;
-        [SerializeField, Min(0f)] private float _coyoteTime = .1f;
-        [SerializeField, Min(1f)] private float _fallGravityMultiplier = 1.35f;
-        [SerializeField, Min(1f)] private float _maxFallSpeed = 20f;
-        [SerializeField, Min(0.1f)] private float _baseGravityScale = 3.5f;
-        [Tooltip("점프 '높이' 배율. 2면 두 배 높이 (속도는 √배율 만큼 곱해짐)")]
-        [SerializeField, Min(0.1f)] private float _jumpHeightMultiplier = 2f;
+        [Header("Jump")]
+        [SerializeField] private float _jumpSpeed = 10.5f;
+        [SerializeField] private float _doubleJumpSpeed = 9f;
+        [SerializeField] private float _jumpCutRate = .5f;
+        [SerializeField] private float _jumpBufferTime = .12f;
+        [SerializeField] private float _coyoteTime = .1f;
+        [SerializeField] private float _fallGravityMultiplier = 1.35f;
+        [SerializeField] private float _maxFallSpeed = 20f;
+        [SerializeField] private float _baseGravityScale = 3.5f;
+        // 점프 높이 배율. 2면 두 배 높이 (속도는 √배율 만큼 곱해진다)
+        [SerializeField] private float _jumpHeightMultiplier = 2f;
 
         [Header("Dash")]
-        [SerializeField, Min(0f)] private float _dashSpeed = 20f;
-        [SerializeField, Min(.01f)] private float _dashDuration = .16f;
-        [SerializeField, Min(0f)] private float _dashCooldown = .4f;
+        [SerializeField] private float _dashSpeed = 20f;
+        [SerializeField] private float _dashDuration = .16f;
+        [SerializeField] private float _dashCooldown = .4f;
 
-        [Header("Ground Check")]
+        [Header("Ground")]
         [SerializeField] private LayerMask _groundLayers = 1 << 6;
-        [SerializeField, Min(.001f)] private float _groundCheckDistance = .04f;
+        [SerializeField] private float _groundCheckDistance = .04f;
 
-        [Header("Jump Apex Hang (0 to disable)")]
-        [SerializeField, Min(0f)] private float _apexHangTime = 0f;
-        [SerializeField, Range(0f, 1f)] private float _apexGravityMultiplier = 1f;
+        // 정점 체공 시간이 0 이면 끈다
+        [Header("Apex")]
+        [SerializeField] private float _apexHangTime = 0f;
+        [SerializeField] private float _apexGravityMultiplier = 1f;
 
         [Header("Hit")]
-        [SerializeField, Min(0f)] private float _hitStunTime = .18f;
-        [SerializeField, Min(0f)] private float _invincibleTime = .6f;
+        [SerializeField] private float _hitStunTime = .18f;
+        [SerializeField] private float _invincibleTime = .6f;
 
         private CancellationToken _destroyToken;
         private Rigidbody2D _body;
@@ -90,15 +67,17 @@ namespace WorkFolder.SUH._Scripts.Player
         private float _apexHangRemaining;
         private bool _apexHangUsed;
 
+        [field: SerializeField] public CurrentState CurrentState { get; private set; }
+        public IHealth Health { get; private set; }
+        public float VerticalVelocity => Movement.Velocity.y;
+        public bool IsStable => CheckGrounded();
+        public bool IsFacingRight => Renderer.IsFacingRight;
+        public InputSO Input => _playerInput;
+        public bool HasExternalController { get; set; }
+        public Transform CameraTarget { get; private set; }
+
         private float MoveDirection => Mathf.Abs(_playerInput.MovementInput.x) > _inputDeadZone
             ? Mathf.Sign(_playerInput.MovementInput.x) : 0f;
-
-        protected override void InitializeModules()
-        {
-            base.InitializeModules();
-            Health = GetModule<IHealth>();
-            CameraTarget = GetComponentInChildren<CamTargetDriver>().transform;
-        }
 
         protected override void Awake()
         {
@@ -118,25 +97,6 @@ namespace WorkFolder.SUH._Scripts.Player
             ApplyWaterScale(1f, 1f, 1f);
         }
 
-        private bool CheckGrounded()
-        {
-            foreach (Collider2D bodyCollider in _bodyColliders)
-            {
-                if (!bodyCollider.enabled || bodyCollider.isTrigger ||
-                    bodyCollider.attachedRigidbody != _body)
-                    continue;
-
-                int count = bodyCollider.Cast(Vector2.down, _groundFilter, _groundHits,
-                    _groundCheckDistance);
-                for (int i = 0; i < count; i++)
-                {
-                    if (_groundHits[i].rigidbody != _body && _groundHits[i].normal.y > .5f)
-                        return true;
-                }
-            }
-            return false;
-        }
-
         private void OnEnable()
         {
             _playerInput.OnKeyPressJump += HandleJump;
@@ -152,29 +112,9 @@ namespace WorkFolder.SUH._Scripts.Player
             base.OnDisable();
             _apexHangRemaining = 0f;
             _apexHangUsed = false;
-            if (_body != null)
-                _body.gravityScale = _baseGravityScale;
+            _body.gravityScale = _baseGravityScale;
         }
 
-        private void HandleJump()
-        {
-            if (HasExternalController) return;
-            SetJump();
-        }
-
-        private void HandleJumpRelease()
-        {
-            if (HasExternalController) return;
-            ReleaseJump();
-        }
-
-        private void HandleDash()
-        {
-            if (HasExternalController) return;
-            SetMove(MoveDirection);
-            SetDash();
-        }
-        
         protected override void FixedUpdate()
         {
             if (!HasExternalController)
@@ -207,7 +147,6 @@ namespace WorkFolder.SUH._Scripts.Player
                 }
             }
 
-            // Fall gravity multiplier
             float targetGravity = _baseGravityScale * (velocity.y < 0f ? _fallGravityMultiplier : 1f);
             if (_apexHangRemaining > 0f)
             {
@@ -217,11 +156,27 @@ namespace WorkFolder.SUH._Scripts.Player
             }
             _body.gravityScale = targetGravity;
 
-            // Terminal velocity clamp
             if (velocity.y < -_maxFallSpeed)
                 velocity.y = -_maxFallSpeed;
 
             _body.linearVelocity = velocity;
+        }
+
+        void IControllableBody.SetMove(Vector2 direction) => SetMove(
+            Mathf.Abs(direction.x) > _inputDeadZone ? Mathf.Sign(direction.x) : 0f);
+        public void PressJump() => SetJump();
+        public void PressDash() => SetDash();
+        // 플레이어 공격 모듈은 아직 연결 전이다
+        public void PressAttack() { }
+        public void OnControlGained() => OnPossessionSucceeded();
+
+        public void OnControlLost()
+        {
+            SetMove(0f);
+            Dash.CancelDash();
+            Jumper.CancelJump();
+            Movement.StopImplement();
+            _apexHangRemaining = 0f;
         }
 
         public void ApplyWaterScale(float speed, float jump, float dash)
@@ -230,7 +185,7 @@ namespace WorkFolder.SUH._Scripts.Player
             // 높이 ∝ 속도² 이므로 높이 N배 = 속도 √N배
             float heightScale = Mathf.Sqrt(_jumpHeightMultiplier);
             _playerJumper.Configure(_jumpSpeed * jump * heightScale, _jumpBufferTime, _coyoteTime,
-                _jumpCutRate, CheckGrounded, 0, 0, _maxFallSpeed, _doubleJumpSpeed * jump * heightScale);
+                _jumpCutRate, CheckGrounded, _maxFallSpeed, _doubleJumpSpeed * jump * heightScale);
             GetModule<Dash>().Configure(_dashSpeed * dash, _dashDuration, _dashCooldown);
         }
 
@@ -251,6 +206,51 @@ namespace WorkFolder.SUH._Scripts.Player
 
             if (Health.IsAlive)
                 RunInvincible().Forget();
+        }
+
+        protected override void InitializeModules()
+        {
+            base.InitializeModules();
+            Health = GetModule<IHealth>();
+            CameraTarget = GetComponentInChildren<CamTargetDriver>().transform;
+        }
+
+        private bool CheckGrounded()
+        {
+            foreach (Collider2D bodyCollider in _bodyColliders)
+            {
+                if (!bodyCollider.enabled || bodyCollider.isTrigger ||
+                    bodyCollider.attachedRigidbody != _body)
+                    continue;
+
+                int count = bodyCollider.Cast(Vector2.down, _groundFilter, _groundHits,
+                    _groundCheckDistance);
+                for (int i = 0; i < count; i++)
+                {
+                    if (_groundHits[i].rigidbody != _body && _groundHits[i].normal.y > .5f)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private void HandleJump()
+        {
+            if (HasExternalController) return;
+            SetJump();
+        }
+
+        private void HandleJumpRelease()
+        {
+            if (HasExternalController) return;
+            ReleaseJump();
+        }
+
+        private void HandleDash()
+        {
+            if (HasExternalController) return;
+            SetMove(MoveDirection);
+            SetDash();
         }
 
         private async UniTaskVoid RunInvincible()

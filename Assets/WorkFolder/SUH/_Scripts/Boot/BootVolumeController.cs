@@ -53,9 +53,10 @@ namespace WorkFolder.SUH._Scripts.Boot
             }
 
             AudioListener.volume = Mathf.Clamp01(settings.masterVolume);
-            Screen.fullScreenMode = ScreenModes[settings.screenMode];
+            FullScreenMode mode = ScreenModes[settings.screenMode];
             Vector2Int size = Resolutions[settings.resolutionIndex];
-            Screen.SetResolution(size.x, size.y, Screen.fullScreenMode);
+            if (Screen.fullScreenMode != mode || Screen.width != size.x || Screen.height != size.y)
+                Screen.SetResolution(size.x, size.y, mode);
         }
 
         private Texture2D ResolveLut(ColorVisionMode mode) => mode switch

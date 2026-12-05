@@ -2,9 +2,7 @@
 
 namespace WorkFolder.SUH._Scripts.Possession
 {
-    /// <summary>
-    /// 입력을 받아줄 수 있는 애가 상속하는 클래스
-    /// </summary>
+    // 입력을 받아 움직일 수 있는 몸
     public interface IControllableBody
     {
         Transform CameraTarget { get; }

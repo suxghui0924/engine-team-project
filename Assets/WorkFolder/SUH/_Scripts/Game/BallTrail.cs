@@ -4,7 +4,9 @@ namespace WorkFolder.SUH._Scripts.Game
 {
     public sealed class BallTrail : MonoBehaviour
     {
-        [SerializeField] private SpriteRenderer dotPrefab;
+        [SerializeField] private Material material;
+        [SerializeField] private Color color = new(.8f, .78f, .8f, .8f);
+        [SerializeField] private int order = 3;
         [SerializeField] private PlayerBall ball;
         [SerializeField] private int dotCount = 90;
         [SerializeField] private float dotLife = .5f;
@@ -15,8 +17,7 @@ namespace WorkFolder.SUH._Scripts.Game
         [SerializeField] private Vector2 offset;
         [SerializeField] private Vector2 drift;
 
-        private SpriteRenderer[] _dots;
-        private float[] _ages;
+        private GpuParticles _dots;
         private float _timer;
         private int _next;
 
@@ -24,53 +25,35 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private void Awake()
         {
-            _dots = new SpriteRenderer[dotCount];
-            _ages = new float[dotCount];
-
-            for (int i = 0; i < dotCount; i++)
-            {
-                _dots[i] = Instantiate(dotPrefab, transform);
-                _dots[i].gameObject.SetActive(false);
-                _ages[i] = dotLife;
-            }
+            _dots = new GpuParticles(transform, material, dotCount, order);
+            _dots.SetFloat("_Life", dotLife);
+            _dots.SetFloat("_Alpha", color.a);
+            _dots.SetVector("_Size", new Vector4(dotSize * .5f, dotSize * .5f, 0f, 0f));
+            _dots.SetVector("_Drift", drift);
+            _dots.SetColor("_ColorA", color);
+            _dots.SetColor("_ColorB", color);
+            _dots.SetColor("_ColorC", color);
+            _dots.Apply();
         }
 
         private void Update()
         {
-            for (int i = 0; i < dotCount; i++)
-                Age(i, Time.deltaTime);
+            GpuParticles.Tick();
 
             if (!Emitting)
                 return;
 
             _timer += Time.deltaTime;
+            bool spawned = false;
             while (_timer >= emitGap)
             {
                 _timer -= emitGap;
                 Spawn();
-            }
-        }
-
-        private void Age(int index, float delta)
-        {
-            if (_ages[index] >= dotLife)
-                return;
-
-            _ages[index] += delta;
-            SpriteRenderer dot = _dots[index];
-
-            if (_ages[index] >= dotLife)
-            {
-                dot.gameObject.SetActive(false);
-                return;
+                spawned = true;
             }
 
-            float left = 1f - _ages[index] / dotLife;
-            Color color = dot.color;
-            color.a = left * .8f;
-            dot.color = color;
-            dot.transform.localScale = Vector3.one * (dotSize * ball.Zoom * (.4f + left * .6f));
-            dot.transform.position += (Vector3)(drift * (ball.Zoom * delta));
+            if (spawned)
+                _dots.Apply();
         }
 
         private void Spawn()
@@ -84,10 +67,7 @@ namespace WorkFolder.SUH._Scripts.Game
                 pos.y = Mathf.Round(pos.y / cell) * cell;
             }
 
-            SpriteRenderer dot = _dots[_next];
-            dot.transform.position = pos;
-            dot.gameObject.SetActive(true);
-            _ages[_next] = 0f;
+            _dots.Emit(_next, pos, zoom);
             _next = (_next + 1) % dotCount;
         }
     }

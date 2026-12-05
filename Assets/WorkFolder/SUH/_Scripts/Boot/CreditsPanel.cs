@@ -44,18 +44,21 @@ namespace WorkFolder.SUH._Scripts.Boot
         {
             _done = new();
             hint.Play(token).Forget();
-            Cycle(token).Forget();
+            Cycle(_done, token).Forget();
 
             using (new BootCancelAction(() => _done.TrySetResult()))
                 await _done.Task.AttachExternalCancellation(token);
         }
 
-        private async UniTaskVoid Cycle(CancellationToken token)
+        private async UniTaskVoid Cycle(UniTaskCompletionSource done, CancellationToken token)
         {
             int index = 0;
-            while (!_done.Task.Status.IsCompleted())
+            while (!done.Task.Status.IsCompleted())
             {
                 await UniTask.Delay(TimeSpan.FromSeconds(holdTime), true, cancellationToken: token);
+                if (done.Task.Status.IsCompleted())
+                    return;
+
                 await Fade(1f, 0f, token);
                 index = (index + 1) % _blocks.Length;
                 body.text = _blocks[index];

@@ -84,6 +84,8 @@ namespace WorkFolder.SUH._Scripts.Boot
             {
                 MenuChoice choice = await menu.Choose(token, reveal);
                 reveal = false;
+                if (choice == MenuChoice.Continue && !_slots.GetSlot(_store.Settings.activeSlot).occupied)
+                    choice = MenuChoice.SelectFile;
 
                 switch (choice)
                 {

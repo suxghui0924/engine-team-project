@@ -16,8 +16,16 @@ namespace WorkFolder.SUH._Scripts.Game
         [SerializeField] private Sprite[] splitterFrames;
         [SerializeField] private Sprite[] hiveFrames;
         [SerializeField] private Sprite[] wispFrames;
+        [SerializeField] private Sprite[] relayFrames;
+        [SerializeField] private Sprite[] bouncyFrames;
+        [SerializeField] private Sprite[] reverseFrames;
+        [SerializeField] private Sprite[] slowFrames;
+        [SerializeField] private Sprite[] anchorFrames;
+        [SerializeField] private Sprite[] miniFrames;
         [SerializeField] private Sprite padSprite;
         [SerializeField] private Sprite[] buttonFrames;
+        [SerializeField] private Sprite arrowSprite;
+        [SerializeField] private Sprite laserSprite;
 
         public Sprite TagSprite => tagSprite;
         public Sprite[] BatFrames => batFrames;
@@ -29,7 +37,15 @@ namespace WorkFolder.SUH._Scripts.Game
         public Sprite[] SplitterFrames => splitterFrames;
         public Sprite[] HiveFrames => hiveFrames;
         public Sprite[] WispFrames => wispFrames;
+        public Sprite[] RelayFrames => relayFrames;
+        public Sprite[] BouncyFrames => bouncyFrames;
+        public Sprite[] ReverseFrames => reverseFrames;
+        public Sprite[] SlowFrames => slowFrames;
+        public Sprite[] AnchorFrames => anchorFrames;
+        public Sprite[] MiniFrames => miniFrames;
         public Sprite PadSprite => padSprite;
         public Sprite[] ButtonFrames => buttonFrames;
+        public Sprite ArrowSprite => arrowSprite;
+        public Sprite LaserSprite => laserSprite;
     }
 }

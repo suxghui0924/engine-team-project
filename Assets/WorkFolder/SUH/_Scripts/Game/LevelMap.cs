@@ -164,6 +164,8 @@ namespace WorkFolder.SUH._Scripts.Game
                 {
                     case "F": case "Q": case "O": case "V": case "J": case "L": case "Y": case "I":
                     case "FLIP": case "PAD": case "PORT": case "BTN": case "GATE":
+                    case "RL": case "BN": case "RV": case "SW": case "AN": case "MI":
+                    case "OW": case "OC": case "SF": case "LZ": case "TD": case "RP":
                         Extras.Add(new LevelSpawn(part, point));
                         break;
                     case "S": Start = point; break;

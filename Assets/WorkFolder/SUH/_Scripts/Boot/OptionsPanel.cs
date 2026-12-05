@@ -122,6 +122,8 @@ namespace WorkFolder.SUH._Scripts.Boot
             using (new BootNavWake(tabButtons[_tab]))
             using (new BootCancelAction(() => _done.TrySetResult()))
                 await _done.Task.AttachExternalCancellation(token);
+
+            _store.Save();
         }
 
         private void SetTab(int index)
@@ -181,11 +183,7 @@ namespace WorkFolder.SUH._Scripts.Boot
             ApplyAndSave();
         }
 
-        private void SetVolume(ref float target, float value)
-        {
-            target = value;
-            _store.Save();
-        }
+        private void SetVolume(ref float target, float value) => target = value;
 
         private void ApplyAndSave()
         {

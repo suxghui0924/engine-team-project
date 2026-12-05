@@ -64,12 +64,15 @@ namespace WorkFolder.SUH._Scripts.Game
         private readonly SpriteRenderer _marker;
         private readonly Sprite[] _frames;
         private readonly LevelRunner _level;
+        private readonly LevelLight _lights;
         private readonly WallSquash _wallSquash = new();
         private Quaternion _rideRotation;
         private int _rider = -1;
         private int _target = -1;
 
         public Sprite Sprite => _frames[0];
+
+        public FoeTraits Traits { get; } = new();
 
         public bool Riding => _rider >= 0;
 
@@ -81,11 +84,12 @@ namespace WorkFolder.SUH._Scripts.Game
 
         public bool ChasingBat => _target >= 0 && _bodies[_target].Bat;
 
-        public LevelBodies(SpriteRenderer marker, Sprite[] frames, LevelRunner level)
+        public LevelBodies(SpriteRenderer marker, Sprite[] frames, LevelRunner level, LevelLight lights)
         {
             _marker = marker;
             _frames = frames;
             _level = level;
+            _lights = lights;
         }
 
         public void Place(Vector2 pos)
@@ -97,6 +101,7 @@ namespace WorkFolder.SUH._Scripts.Game
             Body shell = new() { Render = mark, Frames = frames, Extents = frames.Extents, Home = pos, Phase = _bodies.Count * PhaseGap };
             _bodies.Add(shell);
             Restore(shell);
+            _lights.Cast(mark);
         }
 
         public bool InRange(Vector2 pos, float radius)
@@ -158,6 +163,7 @@ namespace WorkFolder.SUH._Scripts.Game
             _rideRotation = shell.Render.transform.localRotation;
             _rider = _target;
             _target = -1;
+            Traits.Mount(shell.Borrowed ? shell.Foe.Kind : LevelFoes.Kind.Walker);
         }
 
         public float FollowRider(Vector3 pos, float zoom, bool visible, float crouch, float headingX)
@@ -174,7 +180,7 @@ namespace WorkFolder.SUH._Scripts.Game
             float squash = SquashDepth * Mathf.Cos(rate * (2f * Mathf.PI)) * rest * rest;
             float crouchScale = 1f - CrouchDepth * crouch;
             Transform mark = render.transform;
-            mark.localScale = new Vector3(1f + squash, (1f - squash) * crouchScale, 1f) * (shell.Scale * zoom);
+            mark.localScale = new Vector3(1f + squash, (1f - squash) * crouchScale, 1f) * (shell.Scale * zoom * Traits.Size);
             if (!shell.Bat)
             {
                 FoeFrames.Face(render, headingX, RideFaceGap);
@@ -198,12 +204,14 @@ namespace WorkFolder.SUH._Scripts.Game
             int steps = bat.Path.Steps(delta);
             for (int i = 0; i < steps; i++)
             {
-                bat.Path.Step(bat.Render, delta / steps);
+                float rate = _level.Gimmicks.Traps.SpeedAt(bat.Render.transform.position);
+                bat.Path.Step(bat.Render, delta * rate / steps);
                 Vector2 pos = bat.Render.transform.position;
                 if (player.Active)
                     _level.Gimmicks.MoveBall(player, ref pos);
                 player.transform.position = pos;
-                if (!MountedBat)
+                if (!MountedBat || player.Active && !player.HazardSafe && !_level.Invincible &&
+                    _level.Gimmicks.Traps.Lethal(pos, _level.BodyReach))
                     break;
             }
         }
@@ -230,6 +238,7 @@ namespace WorkFolder.SUH._Scripts.Game
             if (!Riding)
                 return;
 
+            Traits.Clear();
             Body shell = _bodies[_rider];
             if (shell.Turret)
             {
@@ -263,6 +272,7 @@ namespace WorkFolder.SUH._Scripts.Game
             if (!Riding)
                 return false;
 
+            Traits.Clear();
             Body shell = _bodies[_rider];
             _rider = -1;
             shell.Nest = NestTime;
@@ -308,6 +318,7 @@ namespace WorkFolder.SUH._Scripts.Game
 
         public void Reset()
         {
+            Traits.Clear();
             _rider = -1;
             _target = -1;
             _bodies.RemoveAll(shell => shell.Borrowed);
@@ -320,6 +331,7 @@ namespace WorkFolder.SUH._Scripts.Game
 
         public void Clear()
         {
+            Traits.Clear();
             _rider = -1;
             _target = -1;
             foreach (Body shell in _bodies)

@@ -17,7 +17,8 @@ namespace WorkFolder.SUH._Scripts.Game
 
         internal enum Kind
         {
-            Walker, Guard, Shield, Turret, Bat, Charger, Bomber, Puffer, Phantom, Sniper, Splitter, Small, Hive
+            Walker, Guard, Shield, Turret, Bat, Charger, Bomber, Puffer, Phantom, Sniper, Splitter, Small, Hive,
+            Relay, Bouncy, Reverse, Slow, Anchor, Mini
         }
 
         internal sealed class Foe
@@ -57,8 +58,9 @@ namespace WorkFolder.SUH._Scripts.Game
             public bool Bat => Kind == Kind.Bat;
             public bool Bomber => Kind == Kind.Bomber;
             public bool Turret => Kind == Kind.Turret;
-            public bool Walker => Kind == Kind.Walker || Kind == Kind.Splitter || Kind == Kind.Small;
-            public bool Tagged => Kind == Kind.Walker || Kind == Kind.Small || Bat || Bomber || Kind == Kind.Puffer;
+            public bool Variant => Kind is Kind.Relay or Kind.Bouncy or Kind.Reverse or Kind.Slow or Kind.Anchor or Kind.Mini;
+            public bool Walker => Kind is Kind.Walker or Kind.Splitter or Kind.Small || Variant;
+            public bool Tagged => Kind is Kind.Walker or Kind.Small or Kind.Puffer || Bat || Bomber || Variant;
             public float Size => Kind == Kind.Small ? .6f : Kind == Kind.Puffer && Inflated ? 1.35f : 1f;
         }
 
@@ -74,6 +76,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private const float FlinchTime = .16f;
         private const float FlinchAngle = 8f;
         private const float RespawnTime = 3f;
+        private const float PatrolSpan = 3f * LevelMap.Tile;
         private static readonly Vector2 TagKick = new(.85f, 2.2f);
 
         private readonly List<Foe> _foes = new();
@@ -82,15 +85,17 @@ namespace WorkFolder.SUH._Scripts.Game
         private readonly Sprite[] _guard;
         private readonly FoeSheets _sheets;
         private readonly LevelRunner _level;
+        private readonly LevelLight _lights;
         private int _mounted = -1;
 
-        public LevelFoes(SpriteRenderer marker, Sprite[] walker, Sprite[] guard, FoeSheets sheets, LevelRunner level)
+        public LevelFoes(SpriteRenderer marker, Sprite[] walker, Sprite[] guard, FoeSheets sheets, LevelRunner level, LevelLight lights)
         {
             _marker = marker;
             _walker = walker;
             _guard = guard;
             _sheets = sheets;
             _level = level;
+            _lights = lights;
         }
 
         public void PlaceWalker(Vector2 pos, Vector2 limits)
@@ -154,8 +159,14 @@ namespace WorkFolder.SUH._Scripts.Game
                     break;
                 case "I":
                     foe = Make(Kind.Hive, pos, _sheets.HiveFrames);
-                    foe.Hive = new WispHive(_level, _marker, _sheets.WispFrames, pos, spawn.Number(3), (int)spawn.Number(4));
+                    foe.Hive = new WispHive(_level, _marker, _sheets.WispFrames, pos, spawn.Number(3), (int)spawn.Number(4), _lights);
                     break;
+                case "RL": foe = MakeVariant(Kind.Relay, pos, _sheets.RelayFrames); break;
+                case "BN": foe = MakeVariant(Kind.Bouncy, pos, _sheets.BouncyFrames); break;
+                case "RV": foe = MakeVariant(Kind.Reverse, pos, _sheets.ReverseFrames); break;
+                case "SW": foe = MakeVariant(Kind.Slow, pos, _sheets.SlowFrames); break;
+                case "AN": foe = MakeVariant(Kind.Anchor, pos, _sheets.AnchorFrames); break;
+                case "MI": foe = MakeVariant(Kind.Mini, pos, _sheets.MiniFrames); break;
                 default:
                     return;
             }
@@ -193,6 +204,8 @@ namespace WorkFolder.SUH._Scripts.Game
         public void ArriveClaim(Foe foe)
         {
             foe.Mode = State.Ridden;
+            if (foe.Kind == Kind.Reverse)
+                foe.Render.flipY = false;
             if (foe.Turret)
             {
                 _mounted = _foes.IndexOf(foe);
@@ -373,6 +386,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private Foe Make(Kind kind, Vector2 pos, Sprite[] frames)
         {
             SpriteRenderer render = Mark(frames[0]);
+            _lights.Cast(render);
             Foe foe = new() { Kind = kind, Render = render, Frames = new FoeFrames(render, frames, pos), Home = pos };
             if (foe.Tagged)
             {
@@ -390,6 +404,14 @@ namespace WorkFolder.SUH._Scripts.Game
         {
             Foe foe = Make(kind, pos, frames);
             foe.Patrol = new FoePatrol(_level.Ground, foe.Render, limits, foe.Size, kind == Kind.Small ? 1.6f : 1f);
+            return foe;
+        }
+
+        private Foe MakeVariant(Kind kind, Vector2 pos, Sprite[] frames)
+        {
+            Foe foe = Make(kind, pos, frames);
+            float rate = kind == Kind.Reverse ? .35f : kind == Kind.Slow ? .5f : 1f;
+            foe.Patrol = new FoePatrol(_level.Ground, foe.Render, new Vector2(pos.x - PatrolSpan, pos.x + PatrolSpan), foe.Size, rate);
             return foe;
         }
 
@@ -431,6 +453,8 @@ namespace WorkFolder.SUH._Scripts.Game
             foe.Flinch = 0f;
             foe.Warning = -1;
             foe.Render.flipX = false;
+            if (foe.Kind == Kind.Reverse)
+                foe.Render.flipY = true;
             if (foe.Walker)
                 foe.Patrol.Reset(foe.Home, dir);
             foe.Frames.Reset(!foe.Walker || foe.Patrol.Moving);
@@ -463,13 +487,14 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private void StepHostile(Foe foe, float delta, Vector2 player, bool active)
         {
+            if (foe.Walker)
+            {
+                foe.Patrol.Step(delta);
+                return;
+            }
+
             switch (foe.Kind)
             {
-                case Kind.Walker:
-                case Kind.Splitter:
-                case Kind.Small:
-                    foe.Patrol.Step(delta);
-                    break;
                 case Kind.Shield:
                     TurnShield(foe, delta);
                     break;
@@ -594,7 +619,7 @@ namespace WorkFolder.SUH._Scripts.Game
             foe.HitFrame = Time.frameCount;
             foe.Flight = KnockTime;
             foe.Velocity = velocity * KnockMul;
-            foe.Frames.Hit(foe.Kind != Kind.Walker);
+            foe.Frames.Hit(foe.Kind != Kind.Walker && !foe.Variant);
             _level.Marks.Remove(foe.Render.transform);
         }
 

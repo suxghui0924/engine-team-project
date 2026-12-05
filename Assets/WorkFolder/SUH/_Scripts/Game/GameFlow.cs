@@ -5,6 +5,7 @@ using TMPro;
 using DevLib.ServiceLocator;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using WorkFolder.SUH._Scripts.Boot;
 using WorkFolder.SUH._Scripts.Boot.Interface;
 using WorkFolder.SUH._Scripts.Boot.Save;
@@ -15,9 +16,7 @@ namespace WorkFolder.SUH._Scripts.Game
     {
         private const int DiamondHits = 6;
         private const float PickRange = .45f;
-        private const float RingCount = 22f;
-        private const float ChargeTime = 1f;
-        private const float HintY = -1.85f;
+        private const float DiamondReveal = .4f;
         private const float RailReach = 11f;
         private const float SaveTime = 1.4f;
 
@@ -43,14 +42,19 @@ namespace WorkFolder.SUH._Scripts.Game
         [SerializeField] private Transform diamond;
         [SerializeField] private IrisMask iris;
         [SerializeField] private BurstFx burst;
+        [SerializeField] private SplatFx splat;
         [SerializeField] private SpriteRenderer ringPaddle;
         [SerializeField] private SpriteRenderer mouseHint;
         [SerializeField] private SpriteRenderer orb;
         [SerializeField] private GameObject mouseRing;
+        [SerializeField] private Camera view;
+        [SerializeField] private Sprite shockSprite;
+        [SerializeField] private Sprite discSprite;
         [SerializeField] private CanvasGroup titleGroup;
         [SerializeField] private CanvasGroup toastGroup;
         [SerializeField] private CanvasGroup labelGroup;
         [SerializeField] private LevelRunner level;
+        [SerializeField] private string bootScene = "BootScene";
         [SerializeField] private GameObject[] pong;
         [SerializeField] private GameObject[] paddles;
         [SerializeField] private StageSelect select;
@@ -76,7 +80,7 @@ namespace WorkFolder.SUH._Scripts.Game
         private InputAction _click;
         private int _jump;
         private bool _busy;
-        private bool _charging;
+        private bool _canSkip;
         private bool _fast;
 
         private void Awake()
@@ -85,6 +89,8 @@ namespace WorkFolder.SUH._Scripts.Game
             _saves = ServiceLocator.Get<ISaveSlotStore>() ?? new SaveSlotStore();
             _clock = Time.unscaledTime;
             volumeController.Apply(_settings.Settings);
+            level.Shake = _settings.Settings.screenShakeEnabled;
+            level.Invincible = _settings.Settings.invincible;
             _fonts = new BootFontFallback(primaryFont, canvas);
             _label = labelGroup.GetComponentInChildren<TMP_Text>();
             _prev = new InputAction(binding: "<Keyboard>/leftBracket");
@@ -94,12 +100,13 @@ namespace WorkFolder.SUH._Scripts.Game
             _click.AddBinding("<Keyboard>/space");
             _prev.performed += _ => Jump(-1);
             _next.performed += _ => Jump(1);
-            _click.performed += _ => _fast = _charging;
+            _click.performed += _ => _fast = _canSkip;
             _prev.Enable();
             _next.Enable();
             _click.Enable();
             level.Reached += Reach;
             level.BodyBroken += burst.PlayBody;
+            level.Died += splat.Play;
         }
 
         private void Start() => Run().Forget();
@@ -108,6 +115,7 @@ namespace WorkFolder.SUH._Scripts.Game
         {
             level.Reached -= Reach;
             level.BodyBroken -= burst.PlayBody;
+            level.Died -= splat.Play;
             _prev.Dispose();
             _next.Dispose();
             _click.Dispose();
@@ -151,8 +159,6 @@ namespace WorkFolder.SUH._Scripts.Game
             await UniTask.WaitUntil(() => _hits >= DiamondHits, cancellationToken: destroyCancellationToken);
             await Wait(1.5f);
             await PlayDiamond();
-            await PlayCharge();
-            await PlayBurst();
             await PlayCard();
             await PlayLevel();
             await RunLevels();
@@ -160,110 +166,41 @@ namespace WorkFolder.SUH._Scripts.Game
 
         private async UniTask PlayDiamond()
         {
+            SpriteRenderer render = diamond.GetComponent<SpriteRenderer>();
+            Vector3 scale = diamond.localScale;
+            Color tint = render.color;
+            diamond.localScale = scale * .65f;
+            render.color = new(tint.r, tint.g, tint.b, 0f);
             diamond.gameObject.SetActive(true);
-            await UniTask.WaitUntil(() => Vector2.Distance(ball.transform.position, diamond.position) < PickRange,
-                cancellationToken: destroyCancellationToken);
-            diamond.gameObject.SetActive(false);
-        }
 
-        private async UniTask PlayCharge()
-        {
-            _charging = true;
-            _fast = false;
-            ball.Freeze();
-            Vector3 start = ball.transform.position;
-            for (float time = 0f; time < .4f && !_fast; time += Time.deltaTime)
+            float time = 0f;
+            while (Vector2.Distance(ball.transform.position, diamond.position) >= PickRange)
             {
-                ball.transform.position = Vector3.Lerp(start, Vector3.zero, time / .4f);
+                if (time < DiamondReveal)
+                {
+                    time = Mathf.Min(time + Time.deltaTime, DiamondReveal);
+                    float rate = Smooth(time / DiamondReveal);
+                    diamond.localScale = scale * Mathf.Lerp(.65f, 1f, rate);
+                    render.color = new(tint.r, tint.g, tint.b, tint.a * rate);
+                }
+
                 await UniTask.Yield(destroyCancellationToken);
             }
 
-            ball.transform.position = Vector3.zero;
-            await Wait(1f);
-
-            iris.transform.position = ball.transform.position;
-            iris.gameObject.SetActive(true);
-            await Tween(1.6f, rate => iris.SetSize(Mathf.Lerp(24f, 1.9f, Smooth(rate))));
-            ball.ShowCharge(true);
-            await Wait(1.3f);
-
-            await Tween(1.5f, rate =>
-            {
-                float eased = Smooth(rate);
-                iris.SetSize(Mathf.Lerp(1.9f, 5.1f, eased));
-                ball.SetZoom(Mathf.Lerp(1f, 3.5f, eased));
-            });
-
-            await Wait(2.5f);
-            ball.Sway = 10f;
-            ball.Pulse = .04f;
-            await Wait(3.7f);
-
-            List<GameObject> ring = new();
-            for (int i = 0; i < RingCount; i++)
-            {
-                GameObject piece = SpawnRing(i);
-                ring.Add(piece);
-                Pop(piece.transform).Forget();
-                await Wait(.08f);
-            }
-
-            await Wait(4f);
-            foreach (GameObject piece in ring)
-                Destroy(piece);
-
-            ball.Sway = 0f;
-            ball.Pulse = 0f;
-            await Wait(.8f);
-
-            _charging = false;
+            AwakenCut cut = new(ball, view, cover, blueCover, iris, burst, ringPaddle, orb, mouseHint,
+                mouseRing, pong, paddles, shockSprite, discSprite, destroyCancellationToken);
+            _canSkip = true;
             _fast = false;
-            await PlayHint();
-        }
-
-        private async UniTask PlayHint()
-        {
-            Vector3 hintPos = new(0f, HintY, 0f);
-            mouseHint.transform.position = hintPos;
-            orb.transform.position = hintPos + Vector3.down * .9f;
-            await UniTask.WhenAll(FadeSprite(mouseHint, 0f, 1f, .3f), FadeSprite(orb, 0f, 1f, .3f));
-
-            float held = 0f;
-            while (true)
+            try
             {
-                await UniTask.Yield(destroyCancellationToken);
-
-                bool pressed = ball.ChargeHeld;
-                mouseRing.SetActive(pressed);
-
-                if (pressed)
-                    held += Time.deltaTime;
-                else if (held >= ChargeTime)
-                    break;
-                else
-                    held = 0f;
-
-                float rate = Mathf.Clamp01(held / ChargeTime);
-                orb.transform.position = Vector3.Lerp(hintPos + Vector3.down * .9f, ball.transform.position, rate * rate);
-                orb.transform.localScale = Vector3.one * Mathf.Lerp(.7f, .15f, rate);
-                ball.SetBlue(rate);
+                await cut.Play(diamond, () => _fast, EndSkip);
             }
-
-            mouseRing.SetActive(false);
-            orb.gameObject.SetActive(false);
-            ball.CanAim = true;
-            await FadeSprite(mouseHint, 1f, 0f, .3f);
-        }
-
-        private async UniTask PlayBurst()
-        {
-            ball.ShowCharge(false);
-            burst.Play(Vector2.zero);
-            await Wait(.25f);
-
-            await FadeSprite(blueCover, 0f, 1f, .5f);
-            ball.SetVisible(false);
-            iris.gameObject.SetActive(false);
+            finally
+            {
+                EndSkip();
+                diamond.localScale = scale;
+                render.color = tint;
+            }
         }
 
         private async UniTask PlayCard()
@@ -331,7 +268,12 @@ namespace WorkFolder.SUH._Scripts.Game
                 await LeaveLevel();
 
                 if (next >= level.Count)
+                {
+                    _unlocked = level.Count - 1;
+                    await Autosave(level.Index);
+                    SceneManager.LoadScene(bootScene);
                     return;
+                }
 
                 if (next < select.Count)
                 {
@@ -416,22 +358,10 @@ namespace WorkFolder.SUH._Scripts.Game
             _reached = true;
         }
 
-        private GameObject SpawnRing(int index)
+        private void EndSkip()
         {
-            float angle = (index / RingCount + UnityEngine.Random.Range(-.015f, .015f)) * Mathf.PI * 2f;
-            float radius = UnityEngine.Random.Range(4f, 4.7f);
-
-            SpriteRenderer piece = Instantiate(ringPaddle);
-            piece.transform.position = new(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius, 0f);
-            piece.transform.rotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(-8f, 8f));
-            piece.gameObject.SetActive(true);
-            return piece.gameObject;
-        }
-
-        private async UniTaskVoid Pop(Transform piece)
-        {
-            Vector3 full = piece.localScale;
-            await Tween(.18f, rate => piece.localScale = full * Smooth(rate));
+            _canSkip = false;
+            _fast = false;
         }
 
         private static float Smooth(float rate) => rate * rate * (3f - 2f * rate);

@@ -25,16 +25,18 @@ namespace WorkFolder.SUH._Scripts.Game
             public int Mate = -1;
             public float ReadyAt;
             public bool Pressed;
+            public bool Reverse;
         }
 
         private const float PadReach = .6f * LevelMap.Tile;
         private const float PortReach = .7f * LevelMap.Tile;
         private const float ButtonReach = .5f * LevelMap.Tile;
-        private const float BallHalf = .2f;
+        internal const float BallHalf = .2f;
         private static readonly Color Red = new Color32(198, 28, 74, 255);
-        private static readonly Color Blue = new Color32(60, 140, 255, 255);
+        internal static readonly Color Blue = new Color32(60, 140, 255, 255);
         private static readonly Color Gold = new Color32(255, 196, 60, 255);
         private static readonly Color Violet = new Color32(155, 92, 255, 255);
+        private static readonly Color Orange = new Color32(255, 97, 24, 255);
 
         private readonly List<Block> _blocks = new();
         private readonly List<Trigger> _pads = new();
@@ -42,20 +44,25 @@ namespace WorkFolder.SUH._Scripts.Game
         private readonly List<Trigger> _buttons = new();
         private readonly SpriteRenderer _marker;
         private readonly LevelRunner _level;
+        private readonly LevelLight _lights;
         private readonly FoeSheets _sheets;
         private readonly Sprite _block;
         private readonly Sprite _door;
         private readonly Sprite _ring;
         private int _phase;
 
-        public LevelGimmicks(LevelRunner level, SpriteRenderer marker, FoeSheets sheets, Sprite block, Sprite door, Sprite ring)
+        public LevelTraps Traps { get; }
+
+        public LevelGimmicks(LevelRunner level, SpriteRenderer marker, FoeSheets sheets, Sprite block, Sprite fake, Sprite door, Sprite ring, LevelLight lights)
         {
             _level = level;
+            _lights = lights;
             _marker = marker;
             _sheets = sheets;
             _block = block;
             _door = door;
             _ring = ring;
+            Traps = new LevelTraps(this, level, lights, sheets, block, fake, door, marker.sprite);
         }
 
         public void Place(LevelSpawn spawn)
@@ -71,16 +78,19 @@ namespace WorkFolder.SUH._Scripts.Game
                     SpriteRenderer wall = Mark(gate ? _door : _block, pos, gate ? Gold : phase == 0 ? Red : Blue);
                     wall.drawMode = SpriteDrawMode.Tiled;
                     wall.size = size;
+                    _lights.Cast(wall);
                     Block block = new() { Pos = pos, Half = size * .5f, Phase = phase, Id = spawn.Id, Render = wall };
                     _blocks.Add(block);
                     SetBlock(block, gate || phase == _phase);
                     break;
 
                 case "PAD":
-                    SpriteRenderer pad = Mark(_sheets.PadSprite, pos, Color.white);
+                case "RP":
+                    bool reverse = spawn.Token == "RP";
+                    SpriteRenderer pad = Mark(_sheets.PadSprite, pos, reverse ? Orange : Color.white);
                     pad.transform.localScale = new Vector3(LevelMap.Tile / pad.sprite.bounds.size.x, LevelMap.Tile / pad.sprite.bounds.size.y, 1f);
-                    pad.transform.rotation = Quaternion.Euler(0f, 0f, spawn.Number(3));
-                    _pads.Add(new Trigger { Pos = pos, Render = pad, Dir = pad.transform.right });
+                    pad.transform.rotation = Quaternion.Euler(0f, 0f, reverse ? 0f : spawn.Number(3));
+                    _pads.Add(new Trigger { Pos = pos, Render = pad, Dir = pad.transform.right, Reverse = reverse });
                     break;
 
                 case "PORT":
@@ -97,17 +107,20 @@ namespace WorkFolder.SUH._Scripts.Game
                 case "BTN":
                     _buttons.Add(new Trigger { Pos = pos, Render = Mark(_sheets.ButtonFrames[0], pos, Color.white), Id = spawn.Id });
                     break;
+                default:
+                    Traps.Place(spawn);
+                    break;
             }
         }
 
-        public bool Blocked(Vector2 pos, float radius)
+        public bool Blocked(Vector2 pos, float radius, Vector2 heading = default, Vector2 from = default)
         {
             foreach (Block block in _blocks)
             {
                 if (block.Live && LevelGround.Touches(pos, radius, block.Pos, block.Half))
                     return true;
             }
-            return false;
+            return Traps.Blocked(pos, radius, heading, from);
         }
 
         public void Flip(Vector2 pos)
@@ -116,16 +129,17 @@ namespace WorkFolder.SUH._Scripts.Game
             foreach (Block block in _blocks)
             {
                 if (block.Phase >= 0)
-                    SetPhase(block, pos);
+                    SetPhase(block, pos, _level.WallReach);
             }
             _level.Ground.Changed();
         }
 
         public void ReleaseBlocks(Vector2 pos)
         {
+            float radius = _level.WallReach;
             foreach (Block block in _blocks)
             {
-                if (!block.Waiting || LevelGround.Touches(pos, BallHalf, block.Pos, block.Half))
+                if (!block.Waiting || LevelGround.Touches(pos, radius, block.Pos, block.Half))
                     continue;
 
                 block.Waiting = false;
@@ -150,7 +164,7 @@ namespace WorkFolder.SUH._Scripts.Game
 
                 pad.ReadyAt = Time.time + .3f;
                 ball.transform.position = pos;
-                ball.PadDash(pad.Dir);
+                ball.PadDash(pad.Reverse ? -ball.Heading : pad.Dir);
                 return true;
             }
             return false;
@@ -190,8 +204,9 @@ namespace WorkFolder.SUH._Scripts.Game
             }
         }
 
-        public void Step(float delta)
+        public void Step(float delta, Vector2 pos, float radius)
         {
+            Traps.Step(delta, pos, radius);
             foreach (Trigger port in _ports)
             {
                 port.Render.transform.Rotate(0f, 0f, 90f * delta);
@@ -201,13 +216,14 @@ namespace WorkFolder.SUH._Scripts.Game
 
         public void Reset(Vector2 pos)
         {
+            Traps.Reset(pos, BallHalf);
             _phase = 0;
             foreach (Block block in _blocks)
             {
                 if (block.Phase < 0)
                     SetBlock(block, true);
                 else
-                    SetPhase(block, pos);
+                    SetPhase(block, pos, BallHalf);
             }
             foreach (Trigger pad in _pads)
                 pad.ReadyAt = 0f;
@@ -223,6 +239,7 @@ namespace WorkFolder.SUH._Scripts.Game
 
         public void Clear()
         {
+            Traps.Clear();
             foreach (Block block in _blocks)
                 Object.Destroy(block.Render.gameObject);
             foreach (Trigger pad in _pads)
@@ -239,7 +256,7 @@ namespace WorkFolder.SUH._Scripts.Game
             _phase = 0;
         }
 
-        private SpriteRenderer Mark(Sprite sprite, Vector2 pos, Color tint)
+        internal SpriteRenderer Mark(Sprite sprite, Vector2 pos, Color tint)
         {
             SpriteRenderer mark = Object.Instantiate(_marker, _level.transform);
             mark.sprite = sprite;
@@ -251,15 +268,16 @@ namespace WorkFolder.SUH._Scripts.Game
             return mark;
         }
 
-        private void SetPhase(Block block, Vector2 pos)
+        private void SetPhase(Block block, Vector2 pos, float radius)
         {
-            block.Waiting = block.Phase == _phase && LevelGround.Touches(pos, BallHalf, block.Pos, block.Half);
+            block.Waiting = block.Phase == _phase && LevelGround.Touches(pos, radius, block.Pos, block.Half);
             SetBlock(block, block.Phase == _phase && !block.Waiting);
         }
 
-        private static void SetBlock(Block block, bool solid)
+        private void SetBlock(Block block, bool solid)
         {
             block.Live = solid;
+            _lights.Cast(block.Render, solid);
             if (block.Phase < 0)
             {
                 block.Render.gameObject.SetActive(solid);
