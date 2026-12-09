@@ -48,7 +48,15 @@ public class RoomController : MonoBehaviour, IPoolable
         {
             if (component is IRoomResettable target)
             {
-                target.ResetForRoom(); //ResetForRoom에 Respawn추가
+                try
+                {
+                    target.ResetForRoom();
+                }
+                catch (System.Exception exception)
+                {
+
+                    Debug.LogException(exception, component);
+                }
             }
         }
     }
